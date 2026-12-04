@@ -166,7 +166,7 @@ class MainActivity : Activity() {
 
     private fun fetchCandles(symbol: String): List<Double> {
         val url = URL(
-            "https://api.binance.com/api/v3/klines" +
+            "https://data-api.binance.vision/api/v3/klines" +
                 "?symbol=$symbol&interval=5m&limit=100"
         )
 
