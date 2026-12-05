@@ -1,4 +1,4 @@
-⅞
+
 package com.example.groktradingai
 
 import android.app.Activity
