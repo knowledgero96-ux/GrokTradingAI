@@ -5,14 +5,13 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.graphics.Canvas
+import android.graphics.*
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 import android.content.Context
+import android.speech.tts.TextToSpeech
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -22,6 +21,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import kotlin.math.max
+import kotlin.math.min
 
 class MainActivity : Activity() {
 
@@ -48,10 +49,19 @@ class MainActivity : Activity() {
     private lateinit var historyView: TextView
     private lateinit var output: TextView
     private lateinit var statusView: TextView
+    private lateinit var chartView: CandleChartView
+
+    private lateinit var coinSpinner: Spinner
     private lateinit var intervalSpinner: Spinner
     private lateinit var autoScan: CheckBox
     private lateinit var autoTrade: CheckBox
+    private lateinit var voiceAlerts: CheckBox
 
+    private lateinit var slInput: EditText
+    private lateinit var tpInput: EditText
+    private lateinit var dailyLimitInput: EditText
+
+    private var selectedCoin = "BTCUSDT"
     private var selectedInterval = "5m"
 
     private var balance = 100.0
@@ -65,12 +75,24 @@ class MainActivity : Activity() {
     @Volatile private var autoScanEnabled = false
     @Volatile private var autoTradeEnabled = false
 
-    private val tradeAmount = 1.0
-    private val fee = 0.001
-    private val stopLoss = 0.02
-    private val takeProfit = 0.04
-    private val dailyLossLimit = 5.0
+    private var tradeAmount = 1.0
+    private var fee = 0.001
+    private var stopLoss = 0.02
+    private var takeProfit = 0.04
+    private var dailyLossLimit = 5.0
     private val maxPositions = 3
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    private data class Candle(
+        val time: Long,
+        val open: Double,
+        val high: Double,
+        val low: Double,
+        val close: Double,
+        val volume: Double
+    )
 
     private data class Position(
         val entry: Double,
@@ -93,8 +115,9 @@ class MainActivity : Activity() {
     private val positions = mutableMapOf<String, Position>()
     private val prices = mutableMapOf<String, Double>()
     private val history = mutableListOf<String>()
+    private val marketCache = mutableMapOf<String, List<Candle>>()
+    private val lastSignals = mutableMapOf<String, String>()
 
-    // Keep V3 preferences so existing demo data can be loaded.
     private val preferences by lazy {
         getSharedPreferences("GrokTradingV3", MODE_PRIVATE)
     }
@@ -104,10 +127,11 @@ class MainActivity : Activity() {
 
         loadState()
         resetDailyIfNeeded()
+        initializeVoice()
         buildUI()
         updateDashboard()
 
-        statusView.text = "● READY | DEMO MODE"
+        statusView.text = "● READY | PAPER TRADING"
         output.text = "Press SCAN MARKET to begin."
     }
 
@@ -130,7 +154,7 @@ class MainActivity : Activity() {
     private fun addPanel(
         root: LinearLayout,
         title: String,
-        body: TextView
+        body: View
     ) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -138,18 +162,56 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
         }
 
-        box.addView(
-            makeText(title, 13f, blue)
-        )
-
+        box.addView(makeText(title, 13f, blue))
         box.addView(body)
 
         val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
         )
         params.bottomMargin = dp(10)
         root.addView(box, params)
+    }
+
+    private fun makeButton(
+        label: String,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            text = label
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun makeSpinner(
+        values: List<String>
+    ): Spinner {
+        return Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                values
+            )
+        }
+    }
+
+    private fun makeInput(
+        value: String,
+        hintText: String
+    ): EditText {
+        return EditText(this).apply {
+            setText(value)
+            hint = hintText
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setHintTextColor(muted)
+            setSingleLine(true)
+            inputType =
+                android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setBackgroundColor(panel)
+        }
     }
 
     private fun buildUI() {
@@ -163,19 +225,20 @@ class MainActivity : Activity() {
         scroll.addView(root)
         setContentView(scroll)
 
-        val title = makeText(
-            "GROK TRADING AI",
-            25f,
-            Color.WHITE
-        ).apply {
-            gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
-        }
-        root.addView(title)
+        root.addView(
+            makeText(
+                "GROK TRADING AI",
+                25f,
+                Color.WHITE
+            ).apply {
+                gravity = Gravity.CENTER
+                setTypeface(null, Typeface.BOLD)
+            }
+        )
 
         root.addView(
             makeText(
-                "V4.0  |  PROFESSIONAL DEMO TERMINAL",
+                "VERSION 6.0 | PROFESSIONAL PAPER TERMINAL",
                 12f,
                 green
             ).apply {
@@ -183,11 +246,7 @@ class MainActivity : Activity() {
             }
         )
 
-        statusView = makeText(
-            "● READY",
-            13f,
-            green
-        )
+        statusView = makeText("● READY", 13f, green)
         root.addView(statusView)
 
         addPanel(
@@ -195,7 +254,7 @@ class MainActivity : Activity() {
             "AVAILABLE VIRTUAL BALANCE",
             TextView(this).apply {
                 balanceView = this
-                textSize = 26f
+                textSize = 27f
                 setTextColor(green)
                 setTypeface(null, Typeface.BOLD)
             }
@@ -203,17 +262,16 @@ class MainActivity : Activity() {
 
         addPanel(
             root,
-            "PROFIT & LOSS",
+            "ADVANCED PORTFOLIO DASHBOARD",
             TextView(this).apply {
                 pnlView = this
-                textSize = 15f
-                setTextColor(Color.WHITE)
+                textSize = 14f
             }
         )
 
         addPanel(
             root,
-            "DAILY RISK CONTROL",
+            "DAILY RISK MONITOR",
             TextView(this).apply {
                 dailyView = this
                 textSize = 14f
@@ -221,14 +279,31 @@ class MainActivity : Activity() {
             }
         )
 
+        root.addView(makeText("SELECT COIN", 14f, blue))
+
+        coinSpinner = makeSpinner(coins)
+        root.addView(coinSpinner)
+
+        coinSpinner.onItemSelectedListener =
+            object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    selectedCoin = coins[position]
+                    showSelectedChart()
+                }
+
+                override fun onNothingSelected(
+                    parent: android.widget.AdapterView<*>?
+                ) {}
+            }
+
         root.addView(makeText("TIMEFRAME", 14f, blue))
 
-        intervalSpinner = Spinner(this)
-        intervalSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            intervals
-        )
+        intervalSpinner = makeSpinner(intervals)
         root.addView(intervalSpinner)
 
         intervalSpinner.onItemSelectedListener =
@@ -246,6 +321,18 @@ class MainActivity : Activity() {
                     parent: android.widget.AdapterView<*>?
                 ) {}
             }
+
+        addPanel(
+            root,
+            "LIVE CANDLESTICK CHART",
+            CandleChartView(this).also {
+                chartView = it
+                it.layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(230)
+                )
+            }
+        )
 
         autoScan = CheckBox(this).apply {
             text = "AUTO REFRESH (60 SECONDS)"
@@ -266,7 +353,7 @@ class MainActivity : Activity() {
         root.addView(autoScan)
 
         autoTrade = CheckBox(this).apply {
-            text = "AUTO PAPER TRADING"
+            text = "AUTO PAPER TRADING (SIMULATION)"
             setTextColor(green)
             buttonTintList =
                 android.content.res.ColorStateList.valueOf(green)
@@ -276,23 +363,36 @@ class MainActivity : Activity() {
 
                 Toast.makeText(
                     this@MainActivity,
-                    if (checked) "Demo trading ON"
-                    else "Demo trading OFF",
+                    if (checked) "Paper Trading ON"
+                    else "Paper Trading OFF",
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
         root.addView(autoTrade)
 
-        val scanButton = Button(this).apply {
-            text = "SCAN 10 COINS"
-            setOnClickListener { scanMarkets() }
+        voiceAlerts = CheckBox(this).apply {
+            text = "TAMIL VOICE ALERTS"
+            setTextColor(Color.WHITE)
+            buttonTintList =
+                android.content.res.ColorStateList.valueOf(blue)
         }
-        root.addView(scanButton)
+        root.addView(voiceAlerts)
 
-        val closeButton = Button(this).apply {
-            text = "CLOSE ALL POSITIONS"
-            setOnClickListener {
+        root.addView(
+            makeButton("SCAN ALL 10 COINS") {
+                scanMarkets()
+            }
+        )
+
+        root.addView(
+            makeButton("BACKTEST SELECTED COIN") {
+                runBacktest()
+            }
+        )
+
+        root.addView(
+            makeButton("CLOSE ALL PAPER POSITIONS") {
                 val current = positions.keys.toList()
                 for (symbol in current) {
                     val price = prices[symbol]
@@ -302,14 +402,12 @@ class MainActivity : Activity() {
                 }
                 persistState()
                 updateDashboard()
-                output.text = "All available positions closed."
+                output.text = "All available paper positions closed."
             }
-        }
-        root.addView(closeButton)
+        )
 
-        val resetButton = Button(this).apply {
-            text = "RESET DEMO ACCOUNT"
-            setOnClickListener {
+        root.addView(
+            makeButton("RESET PAPER ACCOUNT") {
                 balance = 100.0
                 realizedPnl = 0.0
                 dailyPnl = 0.0
@@ -320,34 +418,44 @@ class MainActivity : Activity() {
                 history.clear()
                 persistState()
                 updateDashboard()
-                output.text = "Demo account reset."
+                output.text = "Paper account reset to 100 USDT."
             }
-        }
-        root.addView(resetButton)
+        )
+
+        root.addView(makeText("RISK MANAGEMENT SETTINGS", 18f, blue))
+
+        root.addView(makeText("Stop Loss (%)", 13f))
+        slInput = makeInput("2", "Example: 2")
+        root.addView(slInput)
+
+        root.addView(makeText("Take Profit (%)", 13f))
+        tpInput = makeInput("4", "Example: 4")
+        root.addView(tpInput)
+
+        root.addView(makeText("Maximum Daily Loss (USDT)", 13f))
+        dailyLimitInput = makeInput("5", "Example: 5")
+        root.addView(dailyLimitInput)
+
+        root.addView(
+            makeButton("APPLY RISK SETTINGS") {
+                applyRiskSettings()
+            }
+        )
 
         root.addView(makeText("MARKET ANALYSIS", 19f, blue))
 
-        output = makeText(
-            "Waiting for market data...",
-            13f
-        )
-        addPanel(root, "LIVE MARKET SIGNALS", output)
+        output = makeText("Waiting for market data...", 13f)
+        addPanel(root, "AI INDICATOR ANALYSIS", output)
 
-        positionsView = makeText(
-            "No open positions.",
-            13f
-        )
-        addPanel(root, "OPEN POSITIONS  |  MAX 3", positionsView)
+        positionsView = makeText("No open positions.", 13f)
+        addPanel(root, "OPEN POSITIONS | MAX 3", positionsView)
 
-        historyView = makeText(
-            "No trades yet.",
-            13f
-        )
+        historyView = makeText("No trades yet.", 13f)
         addPanel(root, "TRADE HISTORY", historyView)
 
         root.addView(
             makeText(
-                "TRADE: 1 USDT | SL: 2% | TP: 4% | FEE: 0.1%",
+                "TRADE SIZE: 1 USDT | FEE: 0.1%",
                 12f,
                 muted
             )
@@ -355,13 +463,65 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "SIMULATION ONLY - NO REAL ORDERS",
-                12f,
+                "SIMULATION ONLY - REAL ORDERS DISABLED",
+                13f,
                 green
             ).apply {
                 gravity = Gravity.CENTER
             }
         )
+    }
+
+    private fun initializeVoice() {
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val result = tts?.setLanguage(Locale("ta", "IN"))
+                ttsReady =
+                    result != TextToSpeech.LANG_MISSING_DATA &&
+                    result != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
+    }
+
+    private fun speak(message: String) {
+        if (voiceAlerts.isChecked && ttsReady) {
+            tts?.speak(
+                message,
+                TextToSpeech.QUEUE_ADD,
+                null,
+                "grok_${System.currentTimeMillis()}"
+            )
+        }
+    }
+
+    private fun applyRiskSettings() {
+        val sl = slInput.text.toString().toDoubleOrNull()
+        val tp = tpInput.text.toString().toDoubleOrNull()
+        val daily = dailyLimitInput.text.toString().toDoubleOrNull()
+
+        if (sl == null || tp == null || daily == null ||
+            sl <= 0 || tp <= 0 || daily <= 0 ||
+            sl > 50 || tp > 100 || daily > 100
+        ) {
+            Toast.makeText(
+                this,
+                "Enter valid risk values.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        stopLoss = sl / 100.0
+        takeProfit = tp / 100.0
+        dailyLossLimit = daily
+
+        Toast.makeText(
+            this,
+            "Risk settings updated.",
+            Toast.LENGTH_SHORT
+        ).show()
+
+        updateDashboard()
     }
 
     private val autoRunnable = object : Runnable {
@@ -394,7 +554,8 @@ class MainActivity : Activity() {
     private fun fetchCandles(
         symbol: String,
         interval: String
-    ): List<Double> {
+    ): List<Candle> {
+
         val url = URL(
             "https://data-api.binance.vision/api/v3/klines" +
                 "?symbol=$symbol&interval=$interval&limit=150"
@@ -417,19 +578,30 @@ class MainActivity : Activity() {
             }
 
             val array = JSONArray(response)
-            val closes = mutableListOf<Double>()
+            val candles = mutableListOf<Candle>()
             val now = System.currentTimeMillis()
 
             for (i in 0 until array.length()) {
-                val candle = array.getJSONArray(i)
-                val closeTime = candle.getLong(6)
+                val item = array.getJSONArray(i)
 
+                val closeTime = item.getLong(6)
+
+                // Ignore the currently forming candle.
                 if (closeTime <= now) {
-                    closes.add(candle.getString(4).toDouble())
+                    candles.add(
+                        Candle(
+                            item.getLong(0),
+                            item.getString(1).toDouble(),
+                            item.getString(2).toDouble(),
+                            item.getString(3).toDouble(),
+                            item.getString(4).toDouble(),
+                            item.getString(5).toDouble()
+                        )
+                    )
                 }
             }
 
-            return closes
+            return candles
         } finally {
             conn.disconnect()
         }
@@ -470,8 +642,8 @@ class MainActivity : Activity() {
 
         for (i in 15 until values.size) {
             val change = values[i] - values[i - 1]
-            val g = if (change > 0) change else 0.0
-            val l = if (change < 0) -change else 0.0
+            val g = max(0.0, change)
+            val l = max(0.0, -change)
 
             avgGain = (avgGain * 13 + g) / 14
             avgLoss = (avgLoss * 13 + l) / 14
@@ -487,13 +659,18 @@ class MainActivity : Activity() {
 
     private fun calculateMarket(
         symbol: String,
-        closes: List<Double>
+        candles: List<Candle>
     ): Market {
+
+        val closes = candles.map { it.close }
+
         val ema12 = emaSeries(closes, 12)
         val ema26 = emaSeries(closes, 26)
+
         val macdSeries = closes.indices.map {
             ema12[it] - ema26[it]
         }
+
         val signalSeries = emaSeries(macdSeries, 9)
         val ema20 = emaSeries(closes, 20)
         val ema50 = emaSeries(closes, 50)
@@ -528,7 +705,6 @@ class MainActivity : Activity() {
                 m.rsi in 30.0..65.0 -> "BUY"
 
             bearishCross -> "SELL"
-
             else -> "HOLD"
         }
     }
@@ -553,22 +729,29 @@ class MainActivity : Activity() {
         thread {
             val results = mutableListOf<Market>()
             val errors = mutableListOf<String>()
+            val newCandles = mutableMapOf<String, List<Candle>>()
             val pool = Executors.newFixedThreadPool(4)
 
             try {
                 val futures = coins.map { symbol ->
-                    pool.submit<Market> {
+                    pool.submit<Pair<Market, List<Candle>>> {
                         val candles = fetchCandles(symbol, interval)
                         if (candles.size < 60) {
                             throw Exception("Not enough candles")
                         }
-                        calculateMarket(symbol, candles)
+
+                        Pair(
+                            calculateMarket(symbol, candles),
+                            candles
+                        )
                     }
                 }
 
                 for (i in futures.indices) {
                     try {
-                        results.add(futures[i].get())
+                        val result = futures[i].get()
+                        results.add(result.first)
+                        newCandles[result.first.symbol] = result.second
                     } catch (e: Exception) {
                         errors.add(
                             "${coins[i]}: ${e.cause?.message ?: e.message}"
@@ -582,6 +765,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 scanning = false
 
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
                 if (results.isEmpty()) {
                     statusView.text = "● CONNECTION ERROR"
                     output.text = errors.joinToString("\n")
@@ -589,6 +774,7 @@ class MainActivity : Activity() {
                 }
 
                 resetDailyIfNeeded()
+                marketCache.putAll(newCandles)
 
                 statusView.text =
                     "● LIVE DATA | ${formatTime()}"
@@ -598,12 +784,20 @@ class MainActivity : Activity() {
                 for (m in results) {
                     prices[m.symbol] = m.price
 
+                    val signal = getSignal(m)
+                    val score = getStrength(m)
+
+                    val previous = lastSignals[m.symbol]
+                    if (previous != null && previous != signal &&
+                        signal != "HOLD"
+                    ) {
+                        speak("${m.symbol} ${signal} signal")
+                    }
+                    lastSignals[m.symbol] = signal
+
                     if (autoTradeEnabled) {
                         processTrade(m)
                     }
-
-                    val signal = getSignal(m)
-                    val score = getStrength(m)
 
                     report.append(
                         "\n${m.symbol}\n" +
@@ -614,9 +808,9 @@ class MainActivity : Activity() {
                         "EMA20: ${format(m.ema20)}\n" +
                         "EMA50: ${format(m.ema50)}\n" +
                         "Trend: ${if (m.ema20 > m.ema50) "BULLISH" else "BEARISH"}\n" +
-                        "AI Signal: $signal\n" +
+                        "AI Indicator Signal: $signal\n" +
                         "Indicator Score: $score/3\n" +
-                        "Confidence: ${score * 100 / 3}%\n" +
+                        "Indicator Agreement: ${score * 100 / 3}%\n" +
                         "Position: ${if (positions.containsKey(m.symbol)) "OPEN" else "NONE"}\n" +
                         "----------------------\n"
                     )
@@ -628,10 +822,16 @@ class MainActivity : Activity() {
                 }
 
                 output.text = report.toString()
+                showSelectedChart()
                 updateDashboard()
                 persistState()
             }
         }
+    }
+
+    private fun showSelectedChart() {
+        val candles = marketCache[selectedCoin] ?: emptyList()
+        chartView.setCandles(selectedCoin, candles)
     }
 
     private fun processTrade(m: Market) {
@@ -653,6 +853,7 @@ class MainActivity : Activity() {
         if (dailyPnl <= -dailyLossLimit) {
             autoTradeEnabled = false
             autoTrade.isChecked = false
+            speak("Daily loss limit reached")
             return
         }
 
@@ -681,6 +882,7 @@ class MainActivity : Activity() {
         )
 
         addHistory("BUY $symbol @ ${format(price)}")
+        speak("$symbol paper buy opened")
     }
 
     private fun closePosition(symbol: String, price: Double) {
@@ -704,6 +906,11 @@ class MainActivity : Activity() {
             "SELL $symbol @ ${format(price)} | " +
             "P/L: ${format(pnl)} USDT"
         )
+
+        speak(
+            "$symbol position closed. " +
+            "Profit loss ${format(pnl)} USDT"
+        )
     }
 
     private fun updateDashboard() {
@@ -717,20 +924,29 @@ class MainActivity : Activity() {
             unrealized += value - p.cost
         }
 
-        balanceView.text =
-            "${format(balance)} USDT"
+        val totalPnl = realizedPnl + unrealized
+        val equity = balance +
+            positions.entries.sumOf {
+                it.value.quantity *
+                    (prices[it.key] ?: it.value.entry) *
+                    (1.0 - fee)
+            }
+
+        balanceView.text = "${format(balance)} USDT"
 
         pnlView.text =
-            "Realized: ${format(realizedPnl)} USDT\n" +
-            "Unrealized: ${format(unrealized)} USDT\n" +
-            "Total P/L: ${format(realizedPnl + unrealized)} USDT\n" +
-            "Win rate: ${if (wins + losses == 0) 0 else wins * 100 / (wins + losses)}%\n" +
+            "Account Equity: ${format(equity)} USDT\n" +
+            "Realized P/L: ${format(realizedPnl)} USDT\n" +
+            "Unrealized P/L: ${format(unrealized)} USDT\n" +
+            "Total P/L: ${format(totalPnl)} USDT\n" +
+            "Win Rate: ${if (wins + losses == 0) 0 else wins * 100 / (wins + losses)}%\n" +
             "Wins: $wins | Losses: $losses"
 
         dailyView.text =
             "Today's P/L: ${format(dailyPnl)} USDT\n" +
             "Daily loss limit: -${format(dailyLossLimit)} USDT\n" +
-            "Positions: ${positions.size}/$maxPositions"
+            "Positions: ${positions.size}/$maxPositions\n" +
+            "Auto Paper Trading: ${if (autoTradeEnabled) "ON" else "OFF"}"
 
         positionsView.text =
             if (positions.isEmpty()) {
@@ -756,6 +972,92 @@ class MainActivity : Activity() {
             } else {
                 history.joinToString("\n\n")
             }
+    }
+
+    private fun runBacktest() {
+        val candles = marketCache[selectedCoin]
+
+        if (candles == null || candles.size < 60) {
+            Toast.makeText(
+                this,
+                "Scan market first to download candles.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val closes = candles.map { it.close }
+        val ema20 = emaSeries(closes, 20)
+        val ema50 = emaSeries(closes, 50)
+
+        var virtualCash = 100.0
+        var quantity = 0.0
+        var entryCost = 0.0
+        var completedTrades = 0
+        var winningTrades = 0
+        var losingTrades = 0
+
+        for (i in 51 until closes.size) {
+            val buyCross =
+                ema20[i] > ema50[i] &&
+                ema20[i - 1] <= ema50[i - 1]
+
+            val sellCross =
+                ema20[i] < ema50[i] &&
+                ema20[i - 1] >= ema50[i - 1]
+
+            val price = closes[i]
+
+            if (quantity == 0.0 && buyCross) {
+                val cost = min(1.0, virtualCash / (1.0 + fee))
+                if (cost > 0.0) {
+                    quantity = cost / price
+                    entryCost = cost * (1.0 + fee)
+                    virtualCash -= entryCost
+                }
+            } else if (quantity > 0.0 && sellCross) {
+                val proceeds = quantity * price * (1.0 - fee)
+                val pnl = proceeds - entryCost
+                virtualCash += proceeds
+
+                completedTrades++
+                if (pnl >= 0) winningTrades++ else losingTrades++
+
+                quantity = 0.0
+                entryCost = 0.0
+            }
+        }
+
+        if (quantity > 0.0) {
+            val proceeds = quantity * closes.last() * (1.0 - fee)
+            val pnl = proceeds - entryCost
+            virtualCash += proceeds
+
+            completedTrades++
+            if (pnl >= 0) winningTrades++ else losingTrades++
+        }
+
+        val profit = virtualCash - 100.0
+
+        output.text =
+            "BACKTEST RESULT | $selectedCoin\n\n" +
+            "Strategy: EMA 20 / EMA 50 Crossover\n" +
+            "Timeframe: $selectedInterval\n" +
+            "Candles tested: ${candles.size}\n" +
+            "Starting balance: 100 USDT\n" +
+            "Final balance: ${format(virtualCash)} USDT\n" +
+            "Net P/L: ${format(profit)} USDT\n" +
+            "Completed trades: $completedTrades\n" +
+            "Winning trades: $winningTrades\n" +
+            "Losing trades: $losingTrades\n" +
+            "Win rate: ${if (completedTrades == 0) 0 else winningTrades * 100 / completedTrades}%\n\n" +
+            "Historical simulation only. Not a prediction."
+
+        Toast.makeText(
+            this,
+            "Backtest completed",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun addHistory(message: String) {
@@ -850,13 +1152,146 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        super.onPause()
         persistState()
+        super.onPause()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(autoRunnable)
         persistState()
+        tts?.stop()
+        tts?.shutdown()
         super.onDestroy()
+    }
+
+    // Custom Android Canvas Candlestick Chart
+    inner class CandleChartView(context: Context) : View(context) {
+
+        private val candlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        private var candles: List<Candle> = emptyList()
+        private var coinName = ""
+
+        init {
+            setBackgroundColor(panel)
+
+            textPaint.color = Color.WHITE
+            textPaint.textSize = dp(10).toFloat()
+
+            gridPaint.color = Color.rgb(55, 68, 88)
+            gridPaint.strokeWidth = dp(1).toFloat()
+        }
+
+        fun setCandles(
+            name: String,
+            data: List<Candle>
+        ) {
+            coinName = name
+            candles = data.takeLast(50)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+
+            val left = dp(48).toFloat()
+            val right = width - dp(12).toFloat()
+            val top = dp(28).toFloat()
+            val bottom = height - dp(28).toFloat()
+
+            canvas.drawColor(panel)
+
+            textPaint.color = Color.WHITE
+            canvas.drawText(
+                if (coinName.isEmpty()) "Waiting for chart..." else coinName,
+                left,
+                dp(17).toFloat(),
+                textPaint
+            )
+
+            if (candles.size < 2) {
+                canvas.drawText(
+                    "Scan market to load candles",
+                    left,
+                    height / 2f,
+                    textPaint
+                )
+                return
+            }
+
+            val high = candles.maxOf { it.high }
+            val low = candles.minOf { it.low }
+            val range = max(high - low, 0.00000001)
+
+            for (i in 0..4) {
+                val y = top + (bottom - top) * i / 4f
+                canvas.drawLine(left, y, right, y, gridPaint)
+
+                val price = high - range * i / 4.0
+                textPaint.color = muted
+                canvas.drawText(
+                    String.format(Locale.US, "%.4f", price),
+                    dp(2).toFloat(),
+                    y + dp(4),
+                    textPaint
+                )
+            }
+
+            val slot = (right - left) / candles.size
+            val candleWidth = max(dp(2).toFloat(), slot * 0.55f)
+
+            candles.forEachIndexed { index, candle ->
+                val x = left + slot * index + slot / 2f
+
+                fun mapY(value: Double): Float {
+                    return bottom -
+                        ((value - low) / range).toFloat() *
+                        (bottom - top)
+                }
+
+                val openY = mapY(candle.open)
+                val closeY = mapY(candle.close)
+                val highY = mapY(candle.high)
+                val lowY = mapY(candle.low)
+
+                val color =
+                    if (candle.close >= candle.open) green else red
+
+                candlePaint.color = color
+                candlePaint.strokeWidth = dp(1).toFloat()
+
+                canvas.drawLine(
+                    x,
+                    highY,
+                    x,
+                    lowY,
+                    candlePaint
+                )
+
+                val rect = RectF(
+                    x - candleWidth / 2f,
+                    min(openY, closeY),
+                    x + candleWidth / 2f,
+                    max(openY, closeY).let {
+                        max(it, min(openY, closeY) + dp(2))
+                    }
+                )
+
+                canvas.drawRect(rect, candlePaint)
+            }
+
+            val latest = candles.last()
+            textPaint.color =
+                if (latest.close >= latest.open) green else red
+
+            canvas.drawText(
+                "Last: ${String.format(Locale.US, "%.4f", latest.close)}",
+                left,
+                height - dp(8).toFloat(),
+                textPaint
+            )
+        }
     }
 }
