@@ -1,4 +1,4 @@
-
+⅞
 package com.example.groktradingai
 
 import android.app.Activity
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
-    private data class Candle(
+    data class Candle(
         val time: Long,
         val open: Double,
         val high: Double,
