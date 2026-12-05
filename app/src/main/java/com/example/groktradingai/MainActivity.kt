@@ -255,7 +255,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 7.0 | PROFESSIONAL PAPER TERMINAL",
+                "VERSION 9.0 | 30-COIN PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
