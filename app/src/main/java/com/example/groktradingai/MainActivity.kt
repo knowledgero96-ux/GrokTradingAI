@@ -670,4 +670,6 @@ class MainActivity : Activity() {
                 preferences.getString("history", "[]")
             )
 
-            for (i in 0 until historyArray.leng
+            for (i in 0 until historyArray.length()) {
+    history.add(historyArray.getString(i))
+            }
