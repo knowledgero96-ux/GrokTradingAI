@@ -26,10 +26,14 @@ import kotlin.math.min
 
 class MainActivity : Activity() {
 
+    // 30 liquid USDT spot pairs for market scanning (public market data only).
     private val coins = listOf(
-        "BTCUSDT", "ETHUSDT", "BNBUSDT",
-        "SOLUSDT", "XRPUSDT", "DOGEUSDT",
-        "ADAUSDT", "TRXUSDT", "LINKUSDT", "AVAXUSDT"
+        "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+        "DOGEUSDT", "ADAUSDT", "TRXUSDT", "LINKUSDT", "AVAXUSDT",
+        "LTCUSDT", "BCHUSDT", "DOTUSDT", "UNIUSDT", "ATOMUSDT",
+        "ETCUSDT", "NEARUSDT", "APTUSDT", "ARBUSDT", "OPUSDT",
+        "SUIUSDT", "INJUSDT", "FILUSDT", "AAVEUSDT", "PEPEUSDT",
+        "SHIBUSDT", "XLMUSDT", "HBARUSDT", "SEIUSDT", "TIAUSDT"
     )
 
     private val intervals = listOf("5m", "15m", "1h")
