@@ -2,6 +2,9 @@
 package com.example.groktradingai
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +23,32 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    data class Candle(
+    val open: Double,
+    val high: Double,
+    val low: Double,
+    val close: Double
+)
+    class CandleChartView(context: Context) : View(context) {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        canvas.drawColor(android.graphics.Color.BLACK)
+
+        paint.color = android.graphics.Color.GRAY
+        paint.strokeWidth = 2f
+
+        canvas.drawLine(
+            20f, height / 2f,
+            width - 20f, height / 2f,
+            paint
+        )
+    }
+    }
+    
 
     private val coins = listOf(
         "BTCUSDT", "ETHUSDT", "BNBUSDT",
@@ -31,6 +60,7 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    private lateinit var chartView: CandleChartView
     private lateinit var output: TextView
     private lateinit var balanceView: TextView
     private lateinit var historyView: TextView
@@ -210,6 +240,13 @@ class MainActivity : Activity() {
         addText("MARKET ANALYSIS", 20f)
 
         output = addText("Waiting for market data...", 14f)
+        chartView = CandleChartView(this).apply {
+    layoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        300
+    )
+}
+root.addView(chartView)
 
         addText("OPEN POSITIONS", 20f)
         positionsView = addText("No open positions.", 14f)
@@ -679,3 +716,7 @@ class MainActivity : Activity() {
         }
     }
 }
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.View
