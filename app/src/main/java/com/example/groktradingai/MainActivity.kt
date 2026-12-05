@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var dailyView: TextView
     private lateinit var positionsView: TextView
     private lateinit var historyView: TextView
+    private lateinit var autoTradeStatusView: TextView
     private lateinit var output: TextView
     private lateinit var statusView: TextView
     private lateinit var chartView: CandleChartView
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
     private var realizedPnl = 0.0
     private var dailyPnl = 0.0
     private var dailyKey = ""
+    private var lastAutoAction = "Waiting for first market scan"
     private var wins = 0
     private var losses = 0
 
@@ -378,16 +380,25 @@ class MainActivity : Activity() {
 
             setOnCheckedChangeListener { _, checked ->
                 autoTradeEnabled = checked
-
+                if (checked) {
+                    lastAutoAction = "Auto mode enabled; starting automatic market scans"
+                    autoScan.isChecked = true
+                } else {
+                    lastAutoAction = "Auto mode paused by user"
+                }
+                updateDashboard()
                 Toast.makeText(
                     this@MainActivity,
-                    if (checked) "Paper Trading ON"
+                    if (checked) "Auto Paper Trading ON • Auto Scan started"
                     else "Paper Trading OFF",
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
         root.addView(autoTrade)
+
+        autoTradeStatusView = makeText("Auto mode is OFF. Turn it ON to scan and trade automatically.", 13f, muted)
+        addPanel(root, "AUTO TRADE MONITOR", autoTradeStatusView)
 
         voiceAlerts = CheckBox(this).apply {
             text = "TAMIL VOICE ALERTS"
@@ -858,6 +869,7 @@ class MainActivity : Activity() {
     }
 
     private fun processTrade(m: Market) {
+        val signal = getSignal(m)
         val existing = positions[m.symbol]
 
         if (existing != null) {
@@ -866,25 +878,34 @@ class MainActivity : Activity() {
 
             if (change <= -stopLoss ||
                 change >= takeProfit ||
-                getSignal(m) == "SELL"
+                signal == "SELL"
             ) {
                 closePosition(m.symbol, m.price)
+            } else {
+                lastAutoAction = "HOLDING ${m.symbol} • P/L ${format(change * 100)}%"
             }
             return
         }
 
         if (dailyPnl <= -dailyLossLimit) {
+            lastAutoAction = "Paused: daily loss limit reached"
             autoTradeEnabled = false
             autoTrade.isChecked = false
             speak("Daily loss limit reached")
             return
         }
 
-        if (getSignal(m) == "BUY" &&
+        if (signal == "BUY" &&
             positions.size < maxPositions &&
             balance >= tradeAmount * (1.0 + fee)
         ) {
             openPosition(m.symbol, m.price)
+        } else if (signal == "BUY") {
+            lastAutoAction = "BUY signal ${m.symbol}, but position/balance limit prevents entry"
+        } else if (signal == "SELL") {
+            lastAutoAction = "SELL signal ${m.symbol}, no open position to close"
+        } else {
+            lastAutoAction = "Scanning ${m.symbol}: HOLD • waiting for BUY/SELL setup"
         }
     }
 
@@ -903,6 +924,7 @@ class MainActivity : Activity() {
             quantity,
             cost
         )
+        lastAutoAction = "PAPER BUY opened: $symbol @ ${format(price)}"
 
         addHistory("BUY $symbol @ ${format(price)} | Qty: ${format(quantity)} | Locked: ${format(cost)} USDT (incl. entry fee)")
         speak("$symbol paper buy opened")
@@ -924,6 +946,7 @@ class MainActivity : Activity() {
         if (pnl >= 0) wins++ else losses++
 
         positions.remove(symbol)
+        lastAutoAction = "PAPER SELL closed: $symbol • P/L ${format(pnl)} USDT"
 
         val exitFee = position.quantity * price * fee
         addHistory(
@@ -974,6 +997,13 @@ class MainActivity : Activity() {
             "Daily loss limit: -${format(dailyLossLimit)} USDT\n" +
             "Positions: ${positions.size}/$maxPositions\n" +
             "Auto Paper Trading: ${if (autoTradeEnabled) "ON" else "OFF"}"
+
+        autoTradeStatusView.text =
+            "Mode: ${if (autoTradeEnabled) "AUTO PAPER TRADING ON" else "OFF"}\n" +
+            "Scan: ${if (autoScanEnabled) "Automatic every 60 seconds" else "Manual"}\n" +
+            "Last action: $lastAutoAction\n" +
+            "Open positions: ${positions.size}/$maxPositions\n" +
+            "Note: Indicator-based simulation; not real Binance orders."
 
         positionsView.text =
             if (positions.isEmpty()) {
