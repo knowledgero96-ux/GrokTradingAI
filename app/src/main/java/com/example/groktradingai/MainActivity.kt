@@ -673,3 +673,8 @@ class MainActivity : Activity() {
             for (i in 0 until historyArray.length()) {
     history.add(historyArray.getString(i))
             }
+        } catch (_: Exception) {
+            positions.clear()
+            history.clear()
+        }
+    }
