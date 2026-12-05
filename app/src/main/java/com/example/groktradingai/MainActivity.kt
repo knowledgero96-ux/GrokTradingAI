@@ -238,7 +238,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 6.0 | PROFESSIONAL PAPER TERMINAL",
+                "VERSION 7.0 | PROFESSIONAL PAPER TERMINAL",
                 12f,
                 green
             ).apply {
@@ -251,7 +251,7 @@ class MainActivity : Activity() {
 
         addPanel(
             root,
-            "AVAILABLE VIRTUAL BALANCE",
+            "AVAILABLE USDT (UNLOCKED)",
             TextView(this).apply {
                 balanceView = this
                 textSize = 27f
@@ -881,7 +881,7 @@ class MainActivity : Activity() {
             cost
         )
 
-        addHistory("BUY $symbol @ ${format(price)}")
+        addHistory("BUY $symbol @ ${format(price)} | Qty: ${format(quantity)} | Locked: ${format(cost)} USDT (incl. entry fee)")
         speak("$symbol paper buy opened")
     }
 
@@ -902,8 +902,9 @@ class MainActivity : Activity() {
 
         positions.remove(symbol)
 
+        val exitFee = position.quantity * price * fee
         addHistory(
-            "SELL $symbol @ ${format(price)} | " +
+            "SELL $symbol @ ${format(price)} | Exit fee: ${format(exitFee)} USDT | " +
             "P/L: ${format(pnl)} USDT"
         )
 
@@ -924,6 +925,7 @@ class MainActivity : Activity() {
             unrealized += value - p.cost
         }
 
+        val locked = positions.values.sumOf { it.cost }
         val totalPnl = realizedPnl + unrealized
         val equity = balance +
             positions.entries.sumOf {
@@ -935,7 +937,9 @@ class MainActivity : Activity() {
         balanceView.text = "${format(balance)} USDT"
 
         pnlView.text =
-            "Account Equity: ${format(equity)} USDT\n" +
+            "Available USDT: ${format(balance)}\n" +
+            "Locked USDT: ${format(locked)}\n" +
+            "Total Equity (after estimated exit fee): ${format(equity)} USDT\n" +
             "Realized P/L: ${format(realizedPnl)} USDT\n" +
             "Unrealized P/L: ${format(unrealized)} USDT\n" +
             "Total P/L: ${format(totalPnl)} USDT\n" +
