@@ -156,10 +156,16 @@ class MainActivity : Activity() {
         title: String,
         body: View
     ) {
+        val cardBackground = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.rgb(20, 29, 45))
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(42, 58, 79))
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setBackgroundColor(panel)
+            setPadding(dp(16), dp(13), dp(16), dp(14))
+            background = cardBackground
+            elevation = dp(2).toFloat()
         }
 
         box.addView(makeText(title, 13f, blue))
@@ -179,6 +185,11 @@ class MainActivity : Activity() {
     ): Button {
         return Button(this).apply {
             text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(37, 91, 145))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { action() }
         }
     }
@@ -217,8 +228,8 @@ class MainActivity : Activity() {
     private fun buildUI() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(15), dp(14), dp(20))
-            setBackgroundColor(bg)
+            setPadding(dp(16), dp(18), dp(16), dp(24))
+            setBackgroundColor(Color.rgb(8, 13, 23))
         }
 
         val scroll = ScrollView(this)
@@ -246,12 +257,19 @@ class MainActivity : Activity() {
             }
         )
 
-        statusView = makeText("● READY", 13f, green)
+        statusView = makeText("● READY  |  PAPER MODE", 12f, green).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(15, 54, 48))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(36, 115, 91))
+            }
+        }
         root.addView(statusView)
 
         addPanel(
             root,
-            "AVAILABLE USDT (UNLOCKED)",
+            "PAPER ACCOUNT • AVAILABLE USDT",
             TextView(this).apply {
                 balanceView = this
                 textSize = 27f
@@ -461,15 +479,20 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(
-            makeText(
-                "SIMULATION ONLY - REAL ORDERS DISABLED",
-                13f,
-                green
-            ).apply {
-                gravity = Gravity.CENTER
+        val modeNotice = makeText(
+            "PAPER TRADING ONLY  •  NOT YOUR BINANCE WALLET",
+            11f,
+            Color.rgb(255, 205, 110)
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(59, 43, 22))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(125, 91, 39))
             }
-        )
+        }
+        root.addView(modeNotice)
     }
 
     private fun initializeVoice() {
