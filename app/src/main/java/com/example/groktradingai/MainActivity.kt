@@ -81,7 +81,7 @@ class MainActivity : Activity() {
     @Volatile private var autoScanEnabled = false
     @Volatile private var autoTradeEnabled = false
 
-    private var tradeAmount = 1.0
+    private var tradeAmount = 5.0
     private var fee = 0.001
     private var stopLoss = 0.02
     private var takeProfit = 0.04
@@ -255,7 +255,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 9.0 | 30-COIN PAPER TRADING TERMINAL",
+                "VERSION 10.0 | 30-COIN PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
@@ -413,7 +413,7 @@ class MainActivity : Activity() {
         root.addView(voiceAlerts)
 
         root.addView(
-            makeButton("SCAN ALL 10 COINS") {
+            makeButton("SCAN ALL 30 COINS") {
                 scanMarkets()
             }
         )
@@ -488,7 +488,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "TRADE SIZE: 1 USDT | FEE: 0.1%",
+                "TRADE SIZE: 5 USDT MAX | FEE: 0.1%",
                 12f,
                 muted
             )
