@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var dailyView: TextView
     private lateinit var positionsView: TextView
     private lateinit var historyView: TextView
+    private lateinit var agentFloorView: TextView
     private lateinit var autoTradeStatusView: TextView
     private lateinit var output: TextView
     private lateinit var statusView: TextView
@@ -102,8 +103,10 @@ class MainActivity : Activity() {
 
     private data class Position(
         val entry: Double,
-        val quantity: Double,
-        val cost: Double
+        var quantity: Double,
+        var cost: Double,
+        var peakPrice: Double = entry,
+        var halfTaken: Boolean = false
     )
 
     private data class Market(
@@ -138,7 +141,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V10.0 • Paper simulation only. Press SCAN ALL 30 COINS to begin. Live Binance orders are not enabled."
+        output.text = "V12.0 • 10-agent rule-based paper floor. Risk Veto is active. Live Binance orders are not enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -255,7 +258,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 10.0 | 30-COIN PAPER TRADING TERMINAL",
+                "VERSION 12.0 | 10-AGENT RISK VETO PAPER FLOOR",
                 12f,
                 green
             ).apply {
@@ -479,6 +482,8 @@ class MainActivity : Activity() {
 
         output = makeText("Waiting for market data...", 13f)
         addPanel(root, "AI INDICATOR ANALYSIS", output)
+        agentFloorView = makeText("10-seat rule-based floor ready. Waiting for a paper signal.", 12f, muted)
+        addPanel(root, "10-AGENT FLOOR • RISK HAS FINAL VETO", agentFloorView)
 
         positionsView = makeText("No open positions.", 13f)
         addPanel(root, "OPEN POSITIONS | MAX 3", positionsView)
@@ -875,18 +880,15 @@ class MainActivity : Activity() {
     private fun processTrade(m: Market) {
         val signal = getSignal(m)
         val existing = positions[m.symbol]
-
         if (existing != null) {
-            val change =
-                (m.price - existing.entry) / existing.entry
-
-            if (change <= -stopLoss ||
-                change >= takeProfit ||
-                signal == "SELL"
-            ) {
-                closePosition(m.symbol, m.price)
-            } else {
-                lastAutoAction = "HOLDING ${m.symbol} • P/L ${format(change * 100)}%"
+            existing.peakPrice = max(existing.peakPrice, m.price)
+            val change = (m.price - existing.entry) / existing.entry
+            when {
+                change <= -0.15 -> closePosition(m.symbol, m.price)
+                existing.halfTaken && m.price <= existing.peakPrice * 0.85 -> closePosition(m.symbol, m.price)
+                !existing.halfTaken && change >= 0.80 -> closeHalfPosition(m.symbol, m.price)
+                signal == "SELL" -> closePosition(m.symbol, m.price)
+                else -> lastAutoAction = "HOLDING ${m.symbol} • P/L ${format(change * 100)}% • Peak ${format(existing.peakPrice)}"
             }
             return
         }
@@ -899,13 +901,22 @@ class MainActivity : Activity() {
             return
         }
 
-        if (signal == "BUY" &&
-            positions.size < maxPositions &&
-            balance >= tradeAmount * (1.0 + fee)
-        ) {
-            openPosition(m.symbol, m.price)
-        } else if (signal == "BUY") {
-            lastAutoAction = "BUY signal ${m.symbol}, but position/balance limit prevents entry"
+        if (signal == "BUY") {
+            val latestCandle = marketCache[m.symbol]?.lastOrNull()
+            val quoteVolume = latestCandle?.let { it.close * it.volume } ?: 0.0
+            val floor = AgentFloor.assess(
+                symbol = m.symbol, price = m.price, signal = signal, rsi = m.rsi,
+                emaBullish = m.ema20 > m.ema50, quoteVolume = quoteVolume,
+                tradeSize = tradeAmount, dailyLossHit = dailyPnl <= -dailyLossLimit,
+                positionsAtLimit = positions.size >= maxPositions,
+                balanceSufficient = balance >= tradeAmount * (1.0 + fee)
+            )
+            agentFloorView.text = floor.report
+            if (floor.approved) openPosition(m.symbol, m.price)
+            else {
+                lastAutoAction = "RISK VETO: ${m.symbol} • ${floor.vetoReasons.joinToString("; ")}"
+                addHistory("VETO ${m.symbol} | ${floor.vetoReasons.joinToString("; ")}")
+            }
         } else if (signal == "SELL") {
             lastAutoAction = "SELL signal ${m.symbol}, no open position to close"
         } else {
@@ -932,6 +943,25 @@ class MainActivity : Activity() {
 
         addHistory("BUY $symbol @ ${format(price)} | Qty: ${format(quantity)} | Locked: ${format(cost)} USDT (incl. entry fee)")
         speak("$symbol paper buy opened")
+    }
+
+    private fun closeHalfPosition(symbol: String, price: Double) {
+        val position = positions[symbol] ?: return
+        if (price <= 0.0 || position.halfTaken || position.quantity <= 0.0) return
+        val sellQuantity = position.quantity / 2.0
+        val allocatedCost = position.cost / 2.0
+        val proceeds = sellQuantity * price * (1.0 - fee)
+        val pnl = proceeds - allocatedCost
+        balance += proceeds
+        realizedPnl += pnl
+        dailyPnl += pnl
+        if (pnl >= 0.0) wins++ else losses++
+        position.quantity -= sellQuantity
+        position.cost -= allocatedCost
+        position.halfTaken = true
+        addHistory("PARTIAL SELL $symbol @ ${format(price)} | 50% original quantity | P/L ${format(pnl)} USDT")
+        lastAutoAction = "80% target reached: sold half of $symbol; trailing remaining half 15% below peak"
+        speak("$symbol target reached. Half position sold.")
     }
 
     private fun closePosition(symbol: String, price: Double) {
