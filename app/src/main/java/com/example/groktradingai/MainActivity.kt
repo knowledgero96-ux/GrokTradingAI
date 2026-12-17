@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V10.0 • Paper simulation only. Press SCAN ALL 30 COINS to begin. Live Binance orders are not enabled."
+        output.text = "V11.0 • Strategy-based paper simulation only. Press SCAN ALL 30 COINS to begin. Live Binance orders are not enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -255,7 +255,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 10.0 | 30-COIN PAPER TRADING TERMINAL",
+                "VERSION 11.0 | STRATEGY-BASED PAPER TERMINAL",
                 12f,
                 green
             ).apply {
@@ -729,20 +729,25 @@ class MainActivity : Activity() {
     }
 
     private fun getSignal(m: Market): String {
-        val bullishCross =
+        // V11 strategy: trend + MACD crossover + RSI momentum + price confirmation.
+        // Signals are evaluated on closed candles only.
+        val bullishMacdCross =
             m.macd > m.signal &&
             m.previousMacd <= m.previousSignal
 
-        val bearishCross =
+        val bearishMacdCross =
             m.macd < m.signal &&
             m.previousMacd >= m.previousSignal
 
-        return when {
-            bullishCross &&
-                m.ema20 > m.ema50 &&
-                m.rsi in 30.0..65.0 -> "BUY"
+        val bullishTrend = m.ema20 > m.ema50
+        val priceAboveFastEma = m.price > m.ema20
+        val rsiHealthy = m.rsi in 45.0..65.0
+        val macdPositive = m.macd > 0.0
 
-            bearishCross -> "SELL"
+        return when {
+            bullishMacdCross && bullishTrend && priceAboveFastEma &&
+                rsiHealthy && macdPositive -> "BUY"
+            bearishMacdCross || (m.ema20 < m.ema50 && m.rsi < 45.0) -> "SELL"
             else -> "HOLD"
         }
     }
@@ -751,7 +756,8 @@ class MainActivity : Activity() {
         var score = 0
         if (m.ema20 > m.ema50) score++
         if (m.macd > m.signal) score++
-        if (m.rsi in 30.0..65.0) score++
+        if (m.rsi in 45.0..65.0) score++
+        if (m.price > m.ema20) score++
         return score
     }
 
