@@ -1,0 +1,8 @@
+name = "grok-trading-ai-binance-bridge"
+main = "src/worker.js"
+compatibility_date = "2026-12-17"
+
+[vars]
+BINANCE_MODE = "testnet"
+ALLOW_LIVE_TRADING = "false"
+ALLOWED_ORIGIN = ""
