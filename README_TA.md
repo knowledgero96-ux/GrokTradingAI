@@ -1,19 +1,14 @@
-# Grok Trading AI Android App
+# Grok Trading AI Android App — பதிப்பு 10.0
 
-## இந்த project என்ன செய்கிறது?
-- CoinGecko public endpoint மூலம் BTC/ETH USD மற்றும் INR snapshot காட்டும்.
-- விருப்பமாக xAI Grok API key கொடுத்தால் snapshot அடிப்படையில் தமிழ் analysis தரும்.
-- தானாக order place செய்யாது; உறுதியான buy/sell signals அல்லது support/resistance உருவாக்காது.
+## அம்சங்கள்
+- Binance public market data மூலம் 30 USDT spot pairs scan.
+- ஒவ்வொரு paper trade-க்கும் 5 USDT simulation amount; 0.1% simulated fee.
+- Automatic paper scan மற்றும் indicator-based paper trading.
+- Portfolio P/L, daily loss limit, stop-loss / take-profit, trade history, candlestick chart.
+- Historical candle அடிப்படையிலான backtest.
 
-## APK உருவாக்குவது (GitHub Actions)
-1. GitHub-ல் புதிய repository உருவாக்கவும்.
-2. இந்த ZIP-ஐ extract செய்து உள்ள files அனைத்தையும் repository-க்கு upload செய்யவும்.
-3. GitHub repository > Actions > Build Android APK > Run workflow.
-4. Workflow முடிந்ததும் Artifacts பகுதியில் `Grok-Trading-AI-APK` பதிவிறக்கவும்.
-5. APK-ஐ Android-ல் நிறுவும்போது browser/files app-க்கு install unknown apps அனுமதி தேவைப்படலாம்.
-
-## API key
-Grok analysis-க்கு xAI API key தேவை; xAI API பயன்பாடு கட்டணமாக இருக்கலாம். Key இந்த app-ல் user தானாக உள்ளிடும். யாரிடமும் பகிர வேண்டாம். இது ஒரு ஆரம்ப prototype; API key app-இல் உள்ளிடப்படுவதால் rooted/compromised device-ல் முழுப் பாதுகாப்பு உறுதி செய்ய முடியாது. Production பயன்பாட்டிற்கு secure backend proxy பரிந்துரைக்கப்படுகிறது.
+## முக்கிய குறிப்பு
+இந்த APK **Paper Trading மட்டும்** செய்கிறது. Binance account-ஐ இணைக்காது; உண்மையான live orders place செய்யாது. Binance API key-ஐ இந்த app-ல் உள்ளிட வேண்டாம் அல்லது யாரிடமும் பகிர வேண்டாம். Live trading-க்கு பாதுகாப்பான backend, API credential பாதுகாப்பு, permission controls மற்றும் முழுமையான testing தேவை. இந்த build-ல் Live Trading enable செய்யப்படவில்லை.
 
 ## Build
-Java 17 + Gradle + Android Gradle Plugin 8.7.3.
+Java 17 + Gradle + Android Gradle Plugin 8.7.3. GitHub Actions மூலம் debug APK உருவாக்கப்படும்.
