@@ -81,7 +81,7 @@ class MainActivity : Activity() {
     @Volatile private var autoScanEnabled = false
     @Volatile private var autoTradeEnabled = false
 
-    private var tradeAmount = 1.0
+    private var tradeAmount = 5.0
     private var fee = 0.001
     private var stopLoss = 0.02
     private var takeProfit = 0.04
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "Press SCAN MARKET to begin."
+        output.text = "V10.0 • Paper simulation only. Press SCAN ALL 30 COINS to begin. Live Binance orders are not enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -255,7 +255,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 9.0 | 30-COIN PAPER TRADING TERMINAL",
+                "VERSION 10.0 | 30-COIN PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
@@ -377,7 +377,7 @@ class MainActivity : Activity() {
         root.addView(autoScan)
 
         autoTrade = CheckBox(this).apply {
-            text = "AUTO PAPER TRADING (SIMULATION)"
+            text = "AUTO PAPER TRADING • 5 USDT / SIMULATION"
             setTextColor(green)
             buttonTintList =
                 android.content.res.ColorStateList.valueOf(green)
@@ -413,7 +413,7 @@ class MainActivity : Activity() {
         root.addView(voiceAlerts)
 
         root.addView(
-            makeButton("SCAN ALL 10 COINS") {
+            makeButton("SCAN ALL 30 COINS") {
                 scanMarkets()
             }
         )
@@ -488,14 +488,14 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "TRADE SIZE: 1 USDT | FEE: 0.1%",
+                "TRADE SIZE: 5 USDT | FEE: 0.1%",
                 12f,
                 muted
             )
         )
 
         val modeNotice = makeText(
-            "PAPER TRADING ONLY  •  NOT YOUR BINANCE WALLET",
+            "PAPER MODE ONLY • LIVE ORDERS NOT ENABLED",
             11f,
             Color.rgb(255, 205, 110)
         ).apply {
