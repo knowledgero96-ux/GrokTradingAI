@@ -1,14 +1,18 @@
-# Grok Trading AI Android App — பதிப்பு 10.0
+# Grok Trading AI Android App — பதிப்பு 12.0
 
-## அம்சங்கள்
-- Binance public market data மூலம் 30 USDT spot pairs scan.
-- ஒவ்வொரு paper trade-க்கும் 5 USDT simulation amount; 0.1% simulated fee.
-- Automatic paper scan மற்றும் indicator-based paper trading.
-- Portfolio P/L, daily loss limit, stop-loss / take-profit, trade history, candlestick chart.
-- Historical candle அடிப்படையிலான backtest.
+## V12.0 — 10-Agent Risk Veto Paper Floor
+- CHIEF, SCOUT, RUG, WHALE, SNIPER, RISK, EXIT, SHILL, SIGNAL, JOURNAL என்ற 10 role-based agents.
+- RISK இறுதி veto: market data, 5m quote-volume proxy (ticket அளவின் 10 மடங்கு), daily loss, position limit, paper balance ஆகியவற்றைச் சரிபார்க்கும்.
+- Hard -15% stop; +80% வந்தால் original position-இன் பாதியை விற்று, மீதியை peak-இல் இருந்து -15% trailing stop மூலம் நிர்வகிக்கும்.
+- WHALE holder-cluster / SHILL social intelligence தரவு Binance spot kline endpoint-ல் கிடைக்காது; N/A என்று காட்டப்படும். சரிபார்க்கப்பட்டதாக app கூறாது.
+- Agent floor deterministic rule-based logic; 10 தனித்த AI/LLM agents அல்ல.
 
-## முக்கிய குறிப்பு
-இந்த APK **Paper Trading மட்டும்** செய்கிறது. Binance account-ஐ இணைக்காது; உண்மையான live orders place செய்யாது. Binance API key-ஐ இந்த app-ல் உள்ளிட வேண்டாம் அல்லது யாரிடமும் பகிர வேண்டாம். Live trading-க்கு பாதுகாப்பான backend, API credential பாதுகாப்பு, permission controls மற்றும் முழுமையான testing தேவை. இந்த build-ல் Live Trading enable செய்யப்படவில்லை.
+## பாதுகாப்பு
+- இந்த APK PAPER TRADING மட்டும் செய்கிறது. Live Binance orders இல்லை.
+- 5m quote-volume என்பது pool liquidity அல்ல; 10x entry-size rule-க்கு market-volume proxy மட்டுமே.
+- Stop-loss என்பது gap/slippage காரணமாக குறிப்பிட்ட விலையில் execute ஆகும் உத்தரவாதம் அல்ல.
+- 30 நாள் paper observation மற்றும் Binance Testnet integration/testing முடியும் வரை live trading தொடங்க வேண்டாம்.
+- API keys-ஐ APK-ல் சேமிக்க வேண்டாம் அல்லது யாரிடமும் பகிர வேண்டாம்.
 
 ## Build
-Java 17 + Gradle + Android Gradle Plugin 8.7.3. GitHub Actions மூலம் debug APK உருவாக்கப்படும்.
+Java 17 + Gradle + Android Gradle Plugin 8.7.3. GitHub Actions workflow debug APK-ஐ உருவாக்கும்.
