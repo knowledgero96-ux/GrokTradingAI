@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var homeAvailableView: TextView
     private lateinit var homePositionsView: TextView
     private lateinit var homeModeView: TextView
+    private lateinit var homePairView: TextView
     private lateinit var balanceView: TextView
     private lateinit var pnlView: TextView
     private lateinit var dailyView: TextView
@@ -315,102 +316,127 @@ class MainActivity : Activity() {
         shell.addView(bottomNav)
         setContentView(shell)
 
-        // V17.0 PRO HOME: configurable risk and performance dashboard.
+        // V18.0 BINANCE-INSPIRED HOME DASHBOARD
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(dp(2), dp(8), dp(2), dp(16))
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(makeText("GROK TRADING", 21f, Color.WHITE).apply {
+        val brandMark = TextView(this).apply {
+            text = "G"
+            textSize = 22f
             setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, 0)
-        })
-        brand.addView(makeText("AI TERMINAL  /  SPOT SIMULATOR", 9f, muted).apply {
-            setPadding(0, dp(2), 0, 0)
-        })
-        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(makeText("V17.0", 11f, green).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setTextColor(Color.rgb(10, 14, 20))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(15, 54, 48)); cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(36, 115, 91))
+                setColor(Color.rgb(240, 185, 11))
+                cornerRadius = dp(13).toFloat()
+            }
+        }
+        header.addView(brandMark, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(11) })
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(makeText("GROK TRADING", 19f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, 0)
+        })
+        brand.addView(makeText("SPOT MARKET TERMINAL", 9f, muted).apply { setPadding(0, dp(2), 0, 0) })
+        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(makeText("V18.0", 10f, Color.rgb(240, 185, 11)).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(11), dp(7), dp(11), dp(7))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(43, 37, 20)); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(117, 91, 22))
             }
         })
         root.addView(header)
 
-        addPanel(root, "BINANCE SPOT TESTNET • V17.0", LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            testnetStatusView = makeText("TESTNET: NOT CHECKED", 12f, muted)
-            addView(testnetStatusView)
-            addView(makeText("Connectivity check only. No API keys, orders, or real funds are used.", 10f, muted))
-            val probe = makeButton("CHECK TESTNET CONNECTION") { checkSpotTestnet() }
-            probe.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(37, 91, 145))
-            addView(probe)
-        })
-
-        homeModeView = makeText("● PAPER ACCOUNT  •  LIVE ORDERS DISABLED", 10f, green).apply {
+        val statusStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(13, 43, 40)); cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(35, 103, 82))
+                setColor(Color.rgb(20, 27, 37)); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(49, 58, 70))
             }
         }
-        root.addView(homeModeView)
+        homeModeView = makeText("● PAPER TRADING  •  LIVE ORDERS OFF", 10f, green).apply {
+            setPadding(0, 0, 0, 0); setTypeface(null, Typeface.BOLD)
+        }
+        statusStrip.addView(homeModeView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        statusStrip.addView(makeText("BINANCE SPOT", 9f, muted).apply { setPadding(0, 0, 0, 0) })
+        root.addView(statusStrip)
+
+        val testnetCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(17, 24, 34)); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(39, 48, 61))
+            }
+        }
+        testnetStatusView = makeText("TESTNET: NOT CHECKED", 10f, muted).apply { setPadding(0, 0, 0, 0) }
+        testnetCard.addView(testnetStatusView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val probe = makeButton("CHECK") { checkSpotTestnet() }.apply {
+            textSize = 10f
+            minHeight = dp(36)
+            minimumHeight = dp(36)
+        }
+        testnetCard.addView(probe)
+        val testnetParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        testnetParams.topMargin = dp(9)
+        root.addView(testnetCard, testnetParams)
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(19), dp(17), dp(19), dp(17))
+            setPadding(dp(18), dp(17), dp(18), dp(17))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(24, 54, 78), Color.rgb(20, 35, 58), Color.rgb(17, 27, 45))
+                intArrayOf(Color.rgb(32, 39, 49), Color.rgb(19, 27, 38), Color.rgb(15, 22, 32))
             ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(57, 91, 119))
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), Color.rgb(65, 74, 86))
             }
-            elevation = dp(3).toFloat()
+            elevation = dp(2).toFloat()
         }
-        hero.addView(makeText("TOTAL ESTIMATED EQUITY", 10f, muted).apply {
-            setPadding(0, 0, 0, dp(4))
+        hero.addView(makeText("TOTAL ESTIMATED EQUITY  ·  USDT", 10f, muted).apply {
+            setPadding(0, 0, 0, dp(6))
         })
-        homePortfolioView = makeText("100.0000 USDT", 31f, Color.WHITE).apply {
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(3))
+        homePortfolioView = makeText("100.0000", 32f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, dp(2))
         }
         hero.addView(homePortfolioView)
-        homePnlView = makeText("TOTAL P/L   +0.0000 USDT", 13f, green).apply {
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(7))
+        homePnlView = makeText("TOTAL P/L   +0.0000 USDT", 12f, green).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, dp(9))
         }
         hero.addView(homePnlView)
-        hero.addView(makeText("SIMULATED PORTFOLIO • NOT REAL EXCHANGE FUNDS", 9f, muted).apply {
+        hero.addView(makeText("SIMULATED ACCOUNT  ·  NOT REAL EXCHANGE FUNDS", 9f, muted).apply {
             setPadding(0, 0, 0, 0)
         })
         val heroParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        heroParams.topMargin = dp(12); heroParams.bottomMargin = dp(11)
+        heroParams.topMargin = dp(12); heroParams.bottomMargin = dp(10)
         root.addView(hero, heroParams)
 
         fun metricTile(label: String, value: TextView): LinearLayout {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(11), dp(10), dp(11))
+                setPadding(dp(12), dp(12), dp(8), dp(12))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Color.rgb(20, 30, 46)); cornerRadius = dp(15).toFloat()
-                    setStroke(dp(1), Color.rgb(43, 58, 79))
+                    setColor(Color.rgb(20, 27, 37)); cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.rgb(47, 56, 69))
                 }
-                addView(makeText(label, 9f, muted).apply { setPadding(0, 0, 0, dp(4)) })
+                addView(makeText(label, 9f, muted).apply { setPadding(0, 0, 0, dp(5)) })
                 addView(value)
             }
         }
         homeAvailableView = makeText("100.0000", 17f, Color.WHITE).apply {
             setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, 0)
         }
-        homePositionsView = makeText("0 / 3", 17f, Color.WHITE).apply {
+        homePositionsView = makeText("0 / 2", 17f, Color.WHITE).apply {
             setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, 0)
         }
         val metricsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        metricsRow.addView(metricTile("AVAILABLE USDT", homeAvailableView),
+        metricsRow.addView(metricTile("AVAILABLE BALANCE", homeAvailableView),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(5) })
         metricsRow.addView(metricTile("OPEN POSITIONS", homePositionsView),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(5) })
@@ -419,33 +445,26 @@ class MainActivity : Activity() {
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(11), 0, dp(9))
+            setPadding(0, dp(10), 0, dp(10))
         }
-        val scanButton = makeButton("↻  SCAN MARKETS") { scanMarkets() }
-        scanButton.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(28, 105, 91))
+        val scanButton = makeButton("↻  SCAN MARKETS") { scanMarkets() }.apply {
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(30, 133, 100))
+            setTextColor(Color.WHITE)
+        }
         actionRow.addView(scanButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
-        val stopButton = makeButton("■  EMERGENCY STOP") { activateEmergencyStop() }
-        stopButton.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(145, 48, 61))
+        val stopButton = makeButton("■  STOP") { activateEmergencyStop() }.apply {
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(153, 54, 62))
+            setTextColor(Color.WHITE)
+        }
         actionRow.addView(stopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(5) })
         root.addView(actionRow)
 
-        homeMarketsView = makeText("Market prices will appear after the first scan.", 12f, muted)
-        addPanel(root, "MARKET WATCH  /  USDT SPOT", homeMarketsView)
-
-        root.addView(makeText("GROK TRADING AI", 18f, Color.WHITE).apply {
-            gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
-        })
-
-        root.addView(
-            makeText(
-                "VERSION 17.0 | PROFESSIONAL PAPER TRADING TERMINAL",
-                12f,
-                green
-            ).apply {
-                gravity = Gravity.CENTER
-            }
-        )
+        homePairView = makeText("BTC/USDT     -- USDT", 15f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, dp(2), 0, dp(2))
+        }
+        addPanel(root, "SELECTED MARKET  /  SPOT", homePairView)
+        homeMarketsView = makeText("Prices load after market scan. Tap SCAN MARKETS to refresh.", 12f, muted)
+        addPanel(root, "MARKET WATCH  /  USDT PAIRS", homeMarketsView)
 
         statusView = makeText("● READY  |  PAPER MODE", 12f, green).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1477,6 +1496,8 @@ class MainActivity : Activity() {
         homeAvailableView.text = format(balance)
         homePositionsView.text = "${positions.size} / $maxPositions"
         homePortfolioView.text = "${format(equity)} USDT"
+        val selectedPrice = prices[selectedCoin]
+        homePairView.text = "$selectedCoin   " + (selectedPrice?.let { "${format(it)} USDT" } ?: "Waiting for scan")
         homePnlView.text = "Total P/L  ${if (totalPnl >= 0) "+" else ""}${format(totalPnl)} USDT"
         homePnlView.setTextColor(if (totalPnl >= 0) green else red)
         homeModeView.text = if (emergencyStop) "● EMERGENCY STOP ACTIVE  |  PAPER ONLY"
