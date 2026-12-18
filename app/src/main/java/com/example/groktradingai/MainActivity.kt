@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(160, 175, 195)
 
     private lateinit var homePortfolioView: TextView
+    private lateinit var homePnlView: TextView
     private lateinit var homeMarketsView: TextView
     private lateinit var homeModeView: TextView
     private lateinit var balanceView: TextView
@@ -168,7 +169,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V15.0 • Advanced paper trading terminal. Live orders are not implemented or enabled."
+        output.text = "V15.1 • Binance-style paper dashboard. Live orders are not implemented or enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -268,9 +269,47 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(8, 13, 23))
         }
 
-        val scroll = ScrollView(this)
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(8, 13, 23))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         scroll.addView(root)
-        setContentView(scroll)
+        shell.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        val bottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(7))
+            setBackgroundColor(Color.rgb(17, 25, 39))
+            elevation = dp(10).toFloat()
+        }
+        fun navigateTo(target: View?) {
+            if (target == null) return
+            val position = IntArray(2)
+            val viewport = IntArray(2)
+            target.getLocationOnScreen(position)
+            scroll.getLocationOnScreen(viewport)
+            scroll.smoothScrollTo(0, (position[1] - viewport[1] + scroll.scrollY).coerceAtLeast(0))
+        }
+        fun addNav(label: String, target: () -> View?) {
+            val button = makeButton(label) { navigateTo(target()) }
+            button.textSize = 11f
+            bottomNav.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
+        }
+        addNav("HOME") { homePortfolioView }
+        addNav("MARKETS") { homeMarketsView }
+        addNav("TRADE") { coinSpinner }
+        addNav("HISTORY") { historyView }
+        addNav("SETTINGS") { slInput }
+        shell.addView(bottomNav)
+        setContentView(shell)
 
         // Binance-inspired V14 Home overview; all figures are sourced from the existing paper account.
         val homeHeader = LinearLayout(this).apply {
@@ -280,7 +319,7 @@ class MainActivity : Activity() {
         homeHeader.addView(makeText("GROK", 24f, Color.WHITE).apply {
             setTypeface(null, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        homeHeader.addView(makeText("TRADING AI  •  V15.0", 11f, green).apply {
+        homeHeader.addView(makeText("TRADING AI  •  V15.1", 11f, green).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
         root.addView(homeHeader)
@@ -309,7 +348,11 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
         }
         homeCard.addView(homePortfolioView)
-        homeCard.addView(makeText("Simulation balance • Not real exchange funds", 11f, muted))
+        homePnlView = makeText("Total P/L  +0.0000 USDT", 14f, green).apply {
+            setTypeface(null, Typeface.BOLD)
+        }
+        homeCard.addView(homePnlView)
+        homeCard.addView(makeText("PAPER SIMULATION • Not real exchange funds", 11f, muted))
         root.addView(homeCard)
 
         val quickActions = LinearLayout(this).apply {
@@ -336,7 +379,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 15.0 | PROFESSIONAL PAPER TRADING TERMINAL",
+                "VERSION 15.1 | BINANCE-STYLE PAPER DASHBOARD",
                 12f,
                 green
             ).apply {
@@ -1318,6 +1361,8 @@ class MainActivity : Activity() {
 
         balanceView.text = "${format(balance)} USDT"
         homePortfolioView.text = "${format(equity)} USDT"
+        homePnlView.text = "Total P/L  ${if (totalPnl >= 0) "+" else ""}${format(totalPnl)} USDT"
+        homePnlView.setTextColor(if (totalPnl >= 0) green else red)
         homeModeView.text = if (emergencyStop) "● EMERGENCY STOP ACTIVE  |  PAPER ONLY"
             else if (autoTradeEnabled) "● AUTO PAPER TRADING ON  |  LIVE ORDERS DISABLED"
             else "● PAPER ACCOUNT  |  AUTO MODE OFF"
