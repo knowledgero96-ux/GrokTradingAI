@@ -419,6 +419,11 @@ class MainActivity : Activity() {
                 android.content.res.ColorStateList.valueOf(green)
 
             setOnCheckedChangeListener { _, checked ->
+                if (checked && emergencyStop) {
+                    isChecked = false
+                    Toast.makeText(this@MainActivity, "Emergency stop is active. Restart the app to clear it.", Toast.LENGTH_LONG).show()
+                    return@setOnCheckedChangeListener
+                }
                 autoTradeEnabled = checked
                 if (checked) {
                     lastAutoAction = "Auto mode enabled; starting automatic market scans"
