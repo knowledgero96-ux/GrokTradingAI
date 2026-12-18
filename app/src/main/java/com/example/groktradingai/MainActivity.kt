@@ -118,7 +118,10 @@ class MainActivity : Activity() {
         val ema20: Double,
         val ema50: Double,
         val previousMacd: Double,
-        val previousSignal: Double
+        val previousSignal: Double,
+        val quoteVolume5m: Double,
+        val volumeRatio: Double,
+        val candleCount: Int
     )
 
     private val positions = mutableMapOf<String, Position>()
@@ -141,7 +144,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V12.0 • 10-agent rule-based paper floor. Risk Veto is active. Live Binance orders are not enabled."
+        output.text = "V12.1 • Binance 5m volume-confirmed 10-agent paper floor. Live orders are disabled."
     }
 
     private fun dp(value: Int): Int =
@@ -258,7 +261,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 12.0 | 10-AGENT RISK VETO PAPER FLOOR",
+                "VERSION 12.1 | BINANCE 5M 10-AGENT PAPER FLOOR",
                 12f,
                 green
             ).apply {
@@ -720,16 +723,15 @@ class MainActivity : Activity() {
 
         val last = closes.lastIndex
 
+        val quoteVolumes = candles.map { it.close * it.volume }
+        val recentFiveQuoteVolume = quoteVolumes.takeLast(5).sum()
+        val previousTwentyAverage = quoteVolumes.dropLast(1).takeLast(20).average().takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        val latestVolumeRatio = if (previousTwentyAverage > 0.0) quoteVolumes.last() / previousTwentyAverage else 0.0
+
         return Market(
-            symbol,
-            closes[last],
-            calculateRsi(closes),
-            macdSeries[last],
-            signalSeries[last],
-            ema20[last],
-            ema50[last],
-            macdSeries[last - 1],
-            signalSeries[last - 1]
+            symbol, closes[last], calculateRsi(closes), macdSeries[last], signalSeries[last],
+            ema20[last], ema50[last], macdSeries[last - 1], signalSeries[last - 1],
+            recentFiveQuoteVolume, latestVolumeRatio, candles.size
         )
     }
 
@@ -760,12 +762,24 @@ class MainActivity : Activity() {
         return score
     }
 
+    private fun assessAgentFloor(m: Market, signal: String): AgentFloorDecision {
+        return AgentFloor.assess(
+            symbol = m.symbol, price = m.price, signal = signal, rsi = m.rsi,
+            emaBullish = m.ema20 > m.ema50, macdBullish = m.macd > m.signal,
+            quoteVolume5m = m.quoteVolume5m, volumeRatio = m.volumeRatio,
+            candleCount = m.candleCount, tradeSize = tradeAmount,
+            dailyLossHit = dailyPnl <= -dailyLossLimit,
+            positionsAtLimit = positions.size >= maxPositions,
+            balanceSufficient = balance >= tradeAmount * (1.0 + fee)
+        )
+    }
+
     private fun scanMarkets() {
         if (scanning) return
 
         scanning = true
         statusView.text = "● CONNECTING TO MARKET..."
-        output.text = "Scanning 10 coins...\nPlease wait."
+        output.text = "Scanning all 30 USDT Spot pairs on Binance 5m data...\nPlease wait."
 
         val interval = selectedInterval
 
@@ -829,6 +843,8 @@ class MainActivity : Activity() {
 
                     val signal = getSignal(m)
                     val score = getStrength(m)
+                    val floor = assessAgentFloor(m, signal)
+                    agentFloorView.text = "${m.symbol} | ${if (floor.approved) "APPROVED" else if (signal == "BUY") "RISK VETO" else "WAIT"}\n${floor.report}"
 
                     val previous = lastSignals[m.symbol]
                     if (previous != null && previous != signal &&
@@ -839,7 +855,7 @@ class MainActivity : Activity() {
                     lastSignals[m.symbol] = signal
 
                     if (autoTradeEnabled) {
-                        processTrade(m)
+                        processTrade(m, floor)
                     }
 
                     report.append(
@@ -854,6 +870,9 @@ class MainActivity : Activity() {
                         "AI Indicator Signal: $signal\n" +
                         "Indicator Score: $score/3\n" +
                         "Indicator Agreement: ${score * 100 / 3}%\n" +
+                        "5-candle Quote Volume: ${format(m.quoteVolume5m)} USDT proxy\n" +
+                        "Latest/20-bar Volume: ${format(m.volumeRatio)}x\n" +
+                        "10-Agent: ${if (floor.approved) "APPROVED" else if (signal == "BUY") "VETO" else "WAIT"}\n" +
                         "Position: ${if (positions.containsKey(m.symbol)) "OPEN" else "NONE"}\n" +
                         "----------------------\n"
                     )
@@ -877,7 +896,7 @@ class MainActivity : Activity() {
         chartView.setCandles(selectedCoin, candles)
     }
 
-    private fun processTrade(m: Market) {
+    private fun processTrade(m: Market, floor: AgentFloorDecision) {
         val signal = getSignal(m)
         val existing = positions[m.symbol]
         if (existing != null) {
@@ -902,16 +921,7 @@ class MainActivity : Activity() {
         }
 
         if (signal == "BUY") {
-            val latestCandle = marketCache[m.symbol]?.lastOrNull()
-            val quoteVolume = latestCandle?.let { it.close * it.volume } ?: 0.0
-            val floor = AgentFloor.assess(
-                symbol = m.symbol, price = m.price, signal = signal, rsi = m.rsi,
-                emaBullish = m.ema20 > m.ema50, quoteVolume = quoteVolume,
-                tradeSize = tradeAmount, dailyLossHit = dailyPnl <= -dailyLossLimit,
-                positionsAtLimit = positions.size >= maxPositions,
-                balanceSufficient = balance >= tradeAmount * (1.0 + fee)
-            )
-            agentFloorView.text = floor.report
+            agentFloorView.text = "${m.symbol} | ${if (floor.approved) "APPROVED" else "RISK VETO"}\n${floor.report}"
             if (floor.approved) openPosition(m.symbol, m.price)
             else {
                 lastAutoAction = "RISK VETO: ${m.symbol} • ${floor.vetoReasons.joinToString("; ")}"
