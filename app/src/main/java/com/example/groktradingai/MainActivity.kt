@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     private lateinit var slInput: EditText
     private lateinit var tpInput: EditText
     private lateinit var dailyLimitInput: EditText
+    private lateinit var maxPositionsInput: EditText
 
     private var selectedCoin = "BTCUSDT"
     private var selectedInterval = "5m"
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
     private var stopLoss = 0.02
     private var takeProfit = 0.04
     private var dailyLossLimit = 5.0
-    private val maxPositions = 3
+    private var maxPositions = 2
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -172,7 +173,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V16.0 • Binance Spot Testnet connectivity probe. Trading remains PAPER ONLY; exchange orders are disabled."
+        output.text = "V17.0 • Professional paper terminal. Configurable risk limits enabled; exchange orders remain disabled."
     }
 
     private fun dp(value: Int): Int =
@@ -314,7 +315,7 @@ class MainActivity : Activity() {
         shell.addView(bottomNav)
         setContentView(shell)
 
-        // V15.2 PRO HOME: redesigned portfolio-first dashboard.
+        // V17.0 PRO HOME: configurable risk and performance dashboard.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -329,7 +330,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, 0)
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(makeText("V15.2", 11f, green).apply {
+        header.addView(makeText("V17.0", 11f, green).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(7), dp(12), dp(7))
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -339,7 +340,7 @@ class MainActivity : Activity() {
         })
         root.addView(header)
 
-        addPanel(root, "BINANCE SPOT TESTNET • V16.0", LinearLayout(this).apply {
+        addPanel(root, "BINANCE SPOT TESTNET • V17.0", LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             testnetStatusView = makeText("TESTNET: NOT CHECKED", 12f, muted)
             addView(testnetStatusView)
@@ -438,7 +439,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 15.2 | PRO PAPER TRADING TERMINAL",
+                "VERSION 17.0 | PROFESSIONAL PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
@@ -677,6 +678,10 @@ class MainActivity : Activity() {
         tpInput.setText(format(takeProfit * 100.0))
         root.addView(dailyLimitInput)
 
+        root.addView(makeText("Maximum Open Positions (1–5)", 13f))
+        maxPositionsInput = makeInput(maxPositions.toString(), "Example: 2")
+        root.addView(maxPositionsInput)
+
         root.addView(
             makeButton("APPLY RISK SETTINGS") {
                 applyRiskSettings()
@@ -691,7 +696,7 @@ class MainActivity : Activity() {
         addPanel(root, "10-AGENT FLOOR • RISK HAS FINAL VETO", agentFloorView)
 
         positionsView = makeText("No open positions.", 13f)
-        addPanel(root, "OPEN POSITIONS | MAX 3", positionsView)
+        addPanel(root, "OPEN POSITIONS | MAX $maxPositions", positionsView)
 
         historyView = makeText("No trades yet.", 13f)
         addPanel(root, "TRADE HISTORY", historyView)
@@ -705,7 +710,7 @@ class MainActivity : Activity() {
         )
 
         val modeNotice = makeText(
-            "PAPER MODE ONLY • LIVE ORDERS NOT ENABLED",
+            "PAPER MODE ONLY • LIVE ORDERS DISABLED • V17.0",
             11f,
             Color.rgb(255, 205, 110)
         ).apply {
@@ -746,10 +751,11 @@ class MainActivity : Activity() {
         val sl = slInput.text.toString().toDoubleOrNull()
         val tp = tpInput.text.toString().toDoubleOrNull()
         val daily = dailyLimitInput.text.toString().toDoubleOrNull()
+        val maxOpen = maxPositionsInput.text.toString().toIntOrNull()
 
-        if (sl == null || tp == null || daily == null ||
-            sl <= 0 || tp <= 0 || daily <= 0 ||
-            sl > 50 || tp > 100 || daily > 100
+        if (sl == null || tp == null || daily == null || maxOpen == null ||
+            sl < 0.2 || tp < 0.5 || daily < 0.5 ||
+            sl > 10 || tp > 20 || daily > 10 || maxOpen !in 1..5 || tp <= sl
         ) {
             Toast.makeText(
                 this,
@@ -762,11 +768,12 @@ class MainActivity : Activity() {
         stopLoss = sl / 100.0
         takeProfit = tp / 100.0
         dailyLossLimit = daily
+        maxPositions = maxOpen
         persistState()
 
         Toast.makeText(
             this,
-            "Risk settings updated.",
+            "Risk settings saved: SL ${format(stopLoss * 100)}% • TP ${format(takeProfit * 100)}% • Daily loss ${format(dailyLossLimit)} USDT • Max positions $maxPositions.",
             Toast.LENGTH_SHORT
         ).show()
 
@@ -1188,7 +1195,7 @@ class MainActivity : Activity() {
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/csv"
-            putExtra(android.content.Intent.EXTRA_SUBJECT, "Grok Trading AI V15.0 Paper Trade History")
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "Grok Trading AI V17.0 Paper Trade History")
             putExtra(android.content.Intent.EXTRA_TEXT, content)
         }
         startActivity(android.content.Intent.createChooser(send, "Export paper trade history"))
@@ -1680,6 +1687,7 @@ class MainActivity : Activity() {
             .putFloat("stopLoss", stopLoss.toFloat())
             .putFloat("takeProfit", takeProfit.toFloat())
             .putFloat("dailyLossLimit", dailyLossLimit.toFloat())
+            .putInt("maxPositions", maxPositions)
             .putBoolean("emergencyStop", emergencyStop)
             .putString("lastAutoAction", lastAutoAction)
             .apply()
@@ -1703,6 +1711,7 @@ class MainActivity : Activity() {
         stopLoss = preferences.getFloat("stopLoss", 0.02f).toDouble()
         takeProfit = preferences.getFloat("takeProfit", 0.04f).toDouble()
         dailyLossLimit = preferences.getFloat("dailyLossLimit", 5f).toDouble()
+        maxPositions = preferences.getInt("maxPositions", 2).coerceIn(1, 5)
         emergencyStop = preferences.getBoolean("emergencyStop", false)
         lastAutoAction = preferences.getString("lastAutoAction", "Waiting for first market scan") ?: "Waiting for first market scan"
 

@@ -11,6 +11,7 @@ name: Build Android APK
       - v15-1-binance-dashboard
       - v15-2-pro-dashboard
       - v16-0-binance-spot-testnet
+      - v17-0-professional-trading
   pull_request:
     branches:
       - main
