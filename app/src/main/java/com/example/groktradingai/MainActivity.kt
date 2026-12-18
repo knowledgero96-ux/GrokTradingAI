@@ -63,6 +63,8 @@ class MainActivity : Activity() {
     private lateinit var homePortfolioView: TextView
     private lateinit var homePnlView: TextView
     private lateinit var homeMarketsView: TextView
+    private lateinit var homeAvailableView: TextView
+    private lateinit var homePositionsView: TextView
     private lateinit var homeModeView: TextView
     private lateinit var balanceView: TextView
     private lateinit var pnlView: TextView
@@ -169,7 +171,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V15.1 • Binance-style paper dashboard. Live orders are not implemented or enabled."
+        output.text = "V15.2 • Pro trading dashboard. Live orders are not implemented or enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -311,66 +313,112 @@ class MainActivity : Activity() {
         shell.addView(bottomNav)
         setContentView(shell)
 
-        // Binance-inspired V14 Home overview; all figures are sourced from the existing paper account.
-        val homeHeader = LinearLayout(this).apply {
+        // V15.2 PRO HOME: redesigned portfolio-first dashboard.
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(12))
         }
-        homeHeader.addView(makeText("GROK", 24f, Color.WHITE).apply {
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(makeText("GROK TRADING", 21f, Color.WHITE).apply {
             setTypeface(null, Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        homeHeader.addView(makeText("TRADING AI  •  V15.1", 11f, green).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0)
         })
-        root.addView(homeHeader)
-
-        homeModeView = makeText("● PAPER ACCOUNT  |  LIVE ORDERS DISABLED", 11f, green).apply {
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+        brand.addView(makeText("AI TERMINAL  /  SPOT SIMULATOR", 9f, muted).apply {
+            setPadding(0, dp(2), 0, 0)
+        })
+        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(makeText("V15.2", 11f, green).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(7), dp(12), dp(7))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(15, 54, 48))
-                cornerRadius = dp(14).toFloat()
+                setColor(Color.rgb(15, 54, 48)); cornerRadius = dp(14).toFloat()
                 setStroke(dp(1), Color.rgb(36, 115, 91))
+            }
+        })
+        root.addView(header)
+
+        homeModeView = makeText("● PAPER ACCOUNT  •  LIVE ORDERS DISABLED", 10f, green).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(13, 43, 40)); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(35, 103, 82))
             }
         }
         root.addView(homeModeView)
 
-        val homeCard = LinearLayout(this).apply {
+        val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(25, 39, 60))
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(58, 82, 112))
+            setPadding(dp(19), dp(17), dp(19), dp(17))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(24, 54, 78), Color.rgb(20, 35, 58), Color.rgb(17, 27, 45))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(57, 91, 119))
+            }
+            elevation = dp(3).toFloat()
+        }
+        hero.addView(makeText("TOTAL ESTIMATED EQUITY", 10f, muted).apply {
+            setPadding(0, 0, 0, dp(4))
+        })
+        homePortfolioView = makeText("100.0000 USDT", 31f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(3))
+        }
+        hero.addView(homePortfolioView)
+        homePnlView = makeText("TOTAL P/L   +0.0000 USDT", 13f, green).apply {
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(7))
+        }
+        hero.addView(homePnlView)
+        hero.addView(makeText("SIMULATED PORTFOLIO • NOT REAL EXCHANGE FUNDS", 9f, muted).apply {
+            setPadding(0, 0, 0, 0)
+        })
+        val heroParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        heroParams.topMargin = dp(12); heroParams.bottomMargin = dp(11)
+        root.addView(hero, heroParams)
+
+        fun metricTile(label: String, value: TextView): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(11), dp(10), dp(11))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(20, 30, 46)); cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.rgb(43, 58, 79))
+                }
+                addView(makeText(label, 9f, muted).apply { setPadding(0, 0, 0, dp(4)) })
+                addView(value)
             }
         }
-        homeCard.addView(makeText("TOTAL PAPER EQUITY", 11f, muted))
-        homePortfolioView = makeText("100.0000 USDT", 29f, Color.WHITE).apply {
-            setTypeface(null, Typeface.BOLD)
+        homeAvailableView = makeText("100.0000", 17f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, 0)
         }
-        homeCard.addView(homePortfolioView)
-        homePnlView = makeText("Total P/L  +0.0000 USDT", 14f, green).apply {
-            setTypeface(null, Typeface.BOLD)
+        homePositionsView = makeText("0 / 3", 17f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, 0)
         }
-        homeCard.addView(homePnlView)
-        homeCard.addView(makeText("PAPER SIMULATION • Not real exchange funds", 11f, muted))
-        root.addView(homeCard)
+        val metricsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        metricsRow.addView(metricTile("AVAILABLE USDT", homeAvailableView),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(5) })
+        metricsRow.addView(metricTile("OPEN POSITIONS", homePositionsView),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(5) })
+        root.addView(metricsRow)
 
-        val quickActions = LinearLayout(this).apply {
+        val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(0, dp(11), 0, dp(9))
         }
-        quickActions.addView(makeButton("SCAN") { scanMarkets() },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
-        quickActions.addView(makeButton("AUTO PAPER") {
-            if (!emergencyStop) autoTrade.isChecked = !autoTrade.isChecked
-            else Toast.makeText(this@MainActivity, "Emergency stop is active", Toast.LENGTH_SHORT).show()
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
-        quickActions.addView(makeButton("STOP") { activateEmergencyStop() },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
-        root.addView(quickActions)
+        val scanButton = makeButton("↻  SCAN MARKETS") { scanMarkets() }
+        scanButton.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(28, 105, 91))
+        actionRow.addView(scanButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+        val stopButton = makeButton("■  EMERGENCY STOP") { activateEmergencyStop() }
+        stopButton.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(145, 48, 61))
+        actionRow.addView(stopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(5) })
+        root.addView(actionRow)
 
-        homeMarketsView = makeText("Tap SCAN to load current market prices.", 13f, muted)
-        addPanel(root, "MARKET WATCH  •  USDT SPOT", homeMarketsView)
+        homeMarketsView = makeText("Market prices will appear after the first scan.", 12f, muted)
+        addPanel(root, "MARKET WATCH  /  USDT SPOT", homeMarketsView)
 
         root.addView(makeText("GROK TRADING AI", 18f, Color.WHITE).apply {
             gravity = Gravity.CENTER
@@ -379,7 +427,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 15.1 | BINANCE-STYLE PAPER DASHBOARD",
+                "VERSION 15.2 | PRO PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
@@ -1360,6 +1408,8 @@ class MainActivity : Activity() {
             }
 
         balanceView.text = "${format(balance)} USDT"
+        homeAvailableView.text = format(balance)
+        homePositionsView.text = "${positions.size} / $maxPositions"
         homePortfolioView.text = "${format(equity)} USDT"
         homePnlView.text = "Total P/L  ${if (totalPnl >= 0) "+" else ""}${format(totalPnl)} USDT"
         homePnlView.setTextColor(if (totalPnl >= 0) green else red)
