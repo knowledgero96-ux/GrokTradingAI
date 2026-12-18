@@ -10,6 +10,7 @@ name: Build Android APK
       - v15-0-full-upgrade
       - v15-1-binance-dashboard
       - v15-2-pro-dashboard
+      - v16-0-binance-spot-testnet
   pull_request:
     branches:
       - main
