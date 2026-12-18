@@ -1084,10 +1084,16 @@ class MainActivity : Activity() {
         if (price <= 0.0 || positions.containsKey(symbol)) return
         if (positions.size >= maxPositions) return
 
-        val cost = tradeAmount * (1.0 + fee)
+        val snapshot = V13Indicators.calculate(marketCache[symbol] ?: emptyList())
+        val equity = balance + positions.entries.sumOf { it.value.quantity * (prices[it.key] ?: it.value.entry) }
+        val stopDistance = max(price * stopLoss, snapshot.atr * 2.0)
+        val riskBudget = equity * 0.01
+        val notional = min(tradeAmount, if (stopDistance > 0.0) riskBudget * price / stopDistance else tradeAmount)
+        if (notional < 1.0) return
+        val cost = notional * (1.0 + fee)
         if (balance < cost) return
 
-        val quantity = tradeAmount / price
+        val quantity = notional / price
         balance -= cost
 
         positions[symbol] = Position(
@@ -1097,7 +1103,8 @@ class MainActivity : Activity() {
         )
         lastAutoAction = "PAPER BUY opened: $symbol @ ${format(price)}"
 
-        addHistory("BUY $symbol @ ${format(price)} | Qty: ${format(quantity)} | Locked: ${format(cost)} USDT (incl. entry fee)")
+        addHistory("BUY $symbol @ ${format(price)} | Qty: ${format(quantity)} | Risk-sized notional: ${format(notional)} USDT | Locked: ${format(cost)} USDT")
+        alertsView.text = "[" + formatTime() + "] BUY paper setup: " + symbol + "\n" + alertsView.text.take(800)
         speak("$symbol paper buy opened")
     }
 
@@ -1139,6 +1146,7 @@ class MainActivity : Activity() {
         lastAutoAction = "PAPER SELL closed: $symbol • P/L ${format(pnl)} USDT"
 
         val exitFee = position.quantity * price * fee
+        alertsView.text = "[" + formatTime() + "] Paper position closed: " + symbol + " | P/L " + format(pnl) + " USDT\n" + alertsView.text.take(800)
         addHistory(
             "SELL $symbol @ ${format(price)} | Exit fee: ${format(exitFee)} USDT | " +
             "P/L: ${format(pnl)} USDT"
