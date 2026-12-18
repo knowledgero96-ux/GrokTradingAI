@@ -2,7 +2,7 @@
 
 ## V12.1 — Binance 5m Volume-Confirmed 10-Agent Paper Floor
 - CHIEF, SCOUT, RUG, WHALE, SNIPER, RISK, EXIT, SHILL, SIGNAL, JOURNAL என்ற 10 role-based agents.
-- RISK இறுதி veto: market data, 5m quote-volume proxy (ticket அளவின் 10 மடங்கு), daily loss, position limit, paper balance ஆகியவற்றைச் சரிபார்க்கும்.
+- ஒவ்வொரு 30 USDT Spot pair scan-லும் 10 role report; SCOUT candle quality, RUG 5-candle quote-volume + latest/20-bar volume ratio, SNIPER RSI/EMA/MACD confirmation, RISK final veto.
 - Hard -15% stop; +80% வந்தால் original position-இன் பாதியை விற்று, மீதியை peak-இல் இருந்து -15% trailing stop மூலம் நிர்வகிக்கும்.
 - WHALE holder-cluster / SHILL social intelligence தரவு Binance spot kline endpoint-ல் கிடைக்காது; N/A என்று காட்டப்படும். சரிபார்க்கப்பட்டதாக app கூறாது.
 - Agent floor deterministic rule-based logic; 10 தனித்த AI/LLM agents அல்ல.
