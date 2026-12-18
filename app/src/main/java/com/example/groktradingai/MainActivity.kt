@@ -570,7 +570,9 @@ class MainActivity : Activity() {
         root.addView(tpInput)
 
         root.addView(makeText("Maximum Daily Loss (USDT)", 13f))
-        dailyLimitInput = makeInput("5", "Example: 5")
+        dailyLimitInput = makeInput(format(dailyLossLimit), "Example: 5")
+        slInput.setText(format(stopLoss * 100.0))
+        tpInput.setText(format(takeProfit * 100.0))
         root.addView(dailyLimitInput)
 
         root.addView(
@@ -1029,9 +1031,9 @@ class MainActivity : Activity() {
         }
         fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
         val content = buildString {
-            append("timestamp,record\\n")
+            append("timestamp,record\n")
             history.asReversed().forEach { row ->
-                append(csv(formatTime())).append(",").append(csv(row)).append("\\n")
+                append(csv(formatTime())).append(",").append(csv(row)).append("\n")
             }
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
