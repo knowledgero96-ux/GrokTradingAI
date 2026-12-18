@@ -778,19 +778,13 @@ class MainActivity : Activity() {
     }
 
     private fun getSignal(m: Market): String {
-        val bullishCross =
-            m.macd > m.signal &&
-            m.previousMacd <= m.previousSignal
-
-        val bearishCross =
-            m.macd < m.signal &&
-            m.previousMacd >= m.previousSignal
-
+        val bullishCross = m.macd > m.signal && m.previousMacd <= m.previousSignal
+        val bearishCross = m.macd < m.signal && m.previousMacd >= m.previousSignal
+        val candles = marketCache[m.symbol] ?: emptyList()
+        val v13 = V13Indicators.calculate(candles)
+        val trendConfirmed = m.price > v13.vwap && v13.supertrendBullish && v13.adxProxy >= 15.0
         return when {
-            bullishCross &&
-                m.ema20 > m.ema50 &&
-                m.rsi in 30.0..65.0 -> "BUY"
-
+            bullishCross && m.ema20 > m.ema50 && m.rsi in 30.0..65.0 && trendConfirmed -> "BUY"
             bearishCross -> "SELL"
             else -> "HOLD"
         }
@@ -900,6 +894,7 @@ class MainActivity : Activity() {
                     if (previous != null && previous != signal &&
                         signal != "HOLD"
                     ) {
+                        alertsView.text = "[" + formatTime() + "] " + m.symbol + " " + signal + " | RSI " + format(m.rsi) + " | EMA " + (if (m.ema20 > m.ema50) "BULL" else "BEAR") + "\n" + alertsView.text.take(800)
                         speak("${m.symbol} ${signal} signal")
                     }
                     lastSignals[m.symbol] = signal
