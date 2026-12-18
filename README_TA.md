@@ -1,8 +1,8 @@
-# Grok Trading AI Android App — பதிப்பு 12.1
+# Grok Trading AI Android App — பதிப்பு 12.2
 
-## V12.1 — Binance 5m Volume-Confirmed 10-Agent Paper Floor
+## V12.2 — 50-Coin Smart Market Dashboard + Binance 5m 10-Agent Paper Floor
 - CHIEF, SCOUT, RUG, WHALE, SNIPER, RISK, EXIT, SHILL, SIGNAL, JOURNAL என்ற 10 role-based agents.
-- ஒவ்வொரு 30 USDT Spot pair scan-லும் 10 role report; SCOUT candle quality, RUG 5-candle quote-volume + latest/20-bar volume ratio, SNIPER RSI/EMA/MACD confirmation, RISK final veto.
+- ஒவ்வொரு 50 USDT Spot pair scan-லும் 10 role report; SCOUT candle quality, RUG 5-candle quote-volume + latest/20-bar volume ratio, SNIPER RSI/EMA/MACD confirmation, RISK final veto.
 - Hard -15% stop; +80% வந்தால் original position-இன் பாதியை விற்று, மீதியை peak-இல் இருந்து -15% trailing stop மூலம் நிர்வகிக்கும்.
 - WHALE holder-cluster / SHILL social intelligence தரவு Binance spot kline endpoint-ல் கிடைக்காது; N/A என்று காட்டப்படும். சரிபார்க்கப்பட்டதாக app கூறாது.
 - Agent floor deterministic rule-based logic; 10 தனித்த AI/LLM agents அல்ல.
@@ -16,3 +16,9 @@
 
 ## Build
 Java 17 + Gradle + Android Gradle Plugin 8.7.3. GitHub Actions workflow debug APK-ஐ உருவாக்கும்.
+
+
+## V12.2 Dashboard
+- 50 USDT Spot pairs; unavailable symbols are reported per scan.
+- Market breadth summary: loaded/unavailable counts, BUY/SELL/HOLD counts, bullish/bearish EMA trend, average RSI and last refresh.
+- Ranked top-8 indicator watchlist with signal, score, RSI and trend.
