@@ -22,3 +22,10 @@ Java 17 + Gradle + Android Gradle Plugin 8.7.3. GitHub Actions workflow debug AP
 - 50 USDT Spot pairs; unavailable symbols are reported per scan.
 - Market breadth summary: loaded/unavailable counts, BUY/SELL/HOLD counts, bullish/bearish EMA trend, average RSI and last refresh.
 - Ranked top-8 indicator watchlist with signal, score, RSI and trend.
+
+
+## V13.0 — Institutional Trading Intelligence (Paper)
+- Scanner target expanded to 100 Binance USDT Spot pairs; unavailable/delisted symbols are reported during scan.
+- V12.2 portfolio, 10-role risk floor and local SharedPreferences data keys are retained.
+- Live exchange orders remain disabled. Paper mode only until a separately reviewed and explicitly authorized release.
+- Planned V13 modules: advanced indicators, order-book/sentiment, multi-timeframe confirmation, risk analytics, backtest metrics, trade journal, alerts, and emergency stop.
