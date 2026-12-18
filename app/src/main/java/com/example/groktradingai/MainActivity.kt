@@ -818,6 +818,10 @@ class MainActivity : Activity() {
     }
 
     private fun scanMarkets() {
+        if (emergencyStop) {
+            Toast.makeText(this, "Emergency Stop is active. Automatic scan blocked.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (scanning) return
 
         scanning = true
@@ -962,15 +966,29 @@ class MainActivity : Activity() {
     }
 
     private fun activateEmergencyStop() {
+        // Latch the stop before touching UI so an in-flight scan cannot open new trades.
         emergencyStop = true
         autoTradeEnabled = false
         autoScanEnabled = false
+        handler.removeCallbacks(autoRunnable)
+
         if (::autoTrade.isInitialized) autoTrade.isChecked = false
         if (::autoScan.isInitialized) autoScan.isChecked = false
-        lastAutoAction = "Emergency stop activated"
-        alertsView.text = "[" + formatTime() + "] EMERGENCY STOP activated by user."
-        updateDashboard()
+
+        lastAutoAction = "EMERGENCY STOP ACTIVE • new auto entries blocked"
+        if (::alertsView.isInitialized) {
+            alertsView.text = "[" + formatTime() + "] EMERGENCY STOP activated. New auto trades blocked."
+        }
+        if (::output.isInitialized) {
+            output.text = "EMERGENCY STOP ACTIVE\nAuto Scan OFF • Auto Paper Trading OFF\nNew automatic paper entries are blocked. Existing paper positions remain open."
+        }
+        if (::statusView.isInitialized) {
+            statusView.text = "● EMERGENCY STOP ACTIVE"
+            statusView.setTextColor(red)
+        }
+        if (::autoTradeStatusView.isInitialized) updateDashboard()
         persistState()
+        Toast.makeText(this, "EMERGENCY STOP ACTIVE • Auto trading disabled", Toast.LENGTH_LONG).show()
     }
 
     private fun runMultiTimeframe() {
@@ -1047,6 +1065,7 @@ class MainActivity : Activity() {
     }
 
     private fun processTrade(m: Market, floor: AgentFloorDecision) {
+        if (emergencyStop || !autoTradeEnabled) return
         val signal = getSignal(m)
         val existing = positions[m.symbol]
         if (existing != null) {
