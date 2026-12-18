@@ -46,7 +46,8 @@ class MainActivity : Activity() {
         "ROSEUSDT", "CELOUSDT", "MINAUSDT", "FLOWUSDT", "KSMUSDT",
         "NEOUSDT", "ONTUSDT", "ICXUSDT", "RVNUSDT", "WAVESUSDT",
         "XECUSDT", "DENTUSDT", "HOTUSDT", "CELRUSDT", "SKLUSDT",
-        "CTSIUSDT", "DODOUSDT", "TRBUSDT", "UMAUSDT", "YFIUSDT"
+        "CTSIUSDT", "DODOUSDT", "TRBUSDT", "UMAUSDT", "YFIUSDT",
+        "BICOUSDT", "HIGHUSDT", "GASUSDT", "PONDUSDT", "ACHUSDT"
     )
 
     private val intervals = listOf("5m", "15m", "1h")
