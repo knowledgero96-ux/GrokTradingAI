@@ -5,6 +5,14 @@ name: Build Android APK
   push:
     branches:
       - main
+      - v12-10-agent-risk-veto
+      - v14-1-emergency-stop-reset
+      - v15-0-full-upgrade
+      - v15-1-binance-dashboard
+      - v15-2-pro-dashboard
+      - v16-0-binance-spot-testnet
+      - v17-0-professional-trading
+      - v18-binance-dashboard-redesign
   pull_request:
     branches:
       - main
@@ -26,7 +34,6 @@ jobs:
         run: gradle assembleDebug
 
       - name: Upload APK
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: GrokTradingAI-APK
