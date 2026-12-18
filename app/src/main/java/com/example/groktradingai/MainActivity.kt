@@ -60,6 +60,9 @@ class MainActivity : Activity() {
     private val blue = Color.rgb(90, 155, 255)
     private val muted = Color.rgb(160, 175, 195)
 
+    private lateinit var homePortfolioView: TextView
+    private lateinit var homeMarketsView: TextView
+    private lateinit var homeModeView: TextView
     private lateinit var balanceView: TextView
     private lateinit var pnlView: TextView
     private lateinit var dailyView: TextView
@@ -269,16 +272,67 @@ class MainActivity : Activity() {
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(
-            makeText(
-                "GROK TRADING AI",
-                25f,
-                Color.WHITE
-            ).apply {
-                gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+        // Binance-inspired V14 Home overview; all figures are sourced from the existing paper account.
+        val homeHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        homeHeader.addView(makeText("GROK", 24f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        homeHeader.addView(makeText("TRADING AI  •  V14.0", 11f, green).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        })
+        root.addView(homeHeader)
+
+        homeModeView = makeText("● PAPER ACCOUNT  |  LIVE ORDERS DISABLED", 11f, green).apply {
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(15, 54, 48))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(36, 115, 91))
             }
-        )
+        }
+        root.addView(homeModeView)
+
+        val homeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(25, 39, 60))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(58, 82, 112))
+            }
+        }
+        homeCard.addView(makeText("TOTAL PAPER EQUITY", 11f, muted))
+        homePortfolioView = makeText("100.0000 USDT", 29f, Color.WHITE).apply {
+            setTypeface(null, Typeface.BOLD)
+        }
+        homeCard.addView(homePortfolioView)
+        homeCard.addView(makeText("Simulation balance • Not real exchange funds", 11f, muted))
+        root.addView(homeCard)
+
+        val quickActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        quickActions.addView(makeButton("SCAN") { scanMarkets() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
+        quickActions.addView(makeButton("AUTO PAPER") {
+            if (!emergencyStop) autoTrade.isChecked = !autoTrade.isChecked
+            else Toast.makeText(this@MainActivity, "Emergency stop is active", Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+        quickActions.addView(makeButton("STOP") { activateEmergencyStop() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+        root.addView(quickActions)
+
+        homeMarketsView = makeText("Tap SCAN to load current market prices.", 13f, muted)
+        addPanel(root, "MARKET WATCH  •  USDT SPOT", homeMarketsView)
+
+        root.addView(makeText("GROK TRADING AI", 18f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+        })
 
         root.addView(
             makeText(
@@ -458,7 +512,7 @@ class MainActivity : Activity() {
         root.addView(voiceAlerts)
 
         root.addView(
-            makeButton("SCAN ALL 50 COINS") {
+            makeButton("SCAN ALL 100 COINS") {
                 scanMarkets()
             }
         )
@@ -1202,6 +1256,19 @@ class MainActivity : Activity() {
             }
 
         balanceView.text = "${format(balance)} USDT"
+        homePortfolioView.text = "${format(equity)} USDT"
+        homeModeView.text = if (emergencyStop) "● EMERGENCY STOP ACTIVE  |  PAPER ONLY"
+            else if (autoTradeEnabled) "● AUTO PAPER TRADING ON  |  LIVE ORDERS DISABLED"
+            else "● PAPER ACCOUNT  |  AUTO MODE OFF"
+        homeModeView.setTextColor(if (emergencyStop) Color.rgb(255, 110, 110) else green)
+        val topMarkets = prices.entries.sortedByDescending { it.value }.take(8)
+        homeMarketsView.text = if (topMarkets.isEmpty()) {
+            "No prices loaded yet. Tap SCAN to refresh market data."
+        } else {
+            topMarkets.joinToString("\\n") { (symbol, price) ->
+                "$symbol      ${format(price)} USDT"
+            }
+        }
 
         pnlView.text =
             "Available USDT: ${format(balance)}\n" +
