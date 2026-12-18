@@ -1,6 +1,6 @@
-# Grok Trading AI Android App — பதிப்பு 12.0
+# Grok Trading AI Android App — பதிப்பு 12.1
 
-## V12.0 — 10-Agent Risk Veto Paper Floor
+## V12.1 — Binance 5m Volume-Confirmed 10-Agent Paper Floor
 - CHIEF, SCOUT, RUG, WHALE, SNIPER, RISK, EXIT, SHILL, SIGNAL, JOURNAL என்ற 10 role-based agents.
 - RISK இறுதி veto: market data, 5m quote-volume proxy (ticket அளவின் 10 மடங்கு), daily loss, position limit, paper balance ஆகியவற்றைச் சரிபார்க்கும்.
 - Hard -15% stop; +80% வந்தால் original position-இன் பாதியை விற்று, மீதியை peak-இல் இருந்து -15% trailing stop மூலம் நிர்வகிக்கும்.
