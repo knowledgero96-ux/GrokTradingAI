@@ -64,6 +64,10 @@ class MainActivity : Activity() {
     private lateinit var agentFloorView: TextView
     private lateinit var marketOverviewView: TextView
     private lateinit var watchlistView: TextView
+    private lateinit var intelligenceView: TextView
+    private lateinit var multiTimeframeView: TextView
+    private lateinit var alertsView: TextView
+    private lateinit var securityView: TextView
     private lateinit var autoTradeStatusView: TextView
     private lateinit var output: TextView
     private lateinit var statusView: TextView
@@ -93,6 +97,7 @@ class MainActivity : Activity() {
     @Volatile private var scanning = false
     @Volatile private var autoScanEnabled = false
     @Volatile private var autoTradeEnabled = false
+    @Volatile private var emergencyStop = false
 
     private var tradeAmount = 5.0
     private var fee = 0.001
@@ -315,6 +320,14 @@ class MainActivity : Activity() {
         addPanel(root, "MARKET BREADTH • LIVE SCAN SUMMARY", marketOverviewView)
         watchlistView = makeText("Top signals will appear after the first scan.", 13f)
         addPanel(root, "TOP OPPORTUNITIES • INDICATOR RANKING", watchlistView)
+        intelligenceView = makeText("Order book and sentiment feeds are available on refresh.", 13f, muted)
+        addPanel(root, "ORDER BOOK • MARKET SENTIMENT", intelligenceView)
+        multiTimeframeView = makeText("Run 5m / 15m / 1h confirmation for the selected coin.", 13f, muted)
+        addPanel(root, "MULTI-TIMEFRAME ANALYSIS", multiTimeframeView)
+        alertsView = makeText("No alerts yet.", 13f, muted)
+        addPanel(root, "SMART ALERTS • EXPLAINABLE SIGNALS", alertsView)
+        securityView = makeText("PAPER ONLY • no exchange API keys stored • live orders disabled.", 13f, muted)
+        addPanel(root, "SECURITY CENTER", securityView)
 
         addPanel(
             root,
@@ -446,6 +459,9 @@ class MainActivity : Activity() {
                 runBacktest()
             }
         )
+        root.addView(makeButton("MULTI-TIMEFRAME ANALYSIS") { runMultiTimeframe() })
+        root.addView(makeButton("REFRESH ORDER BOOK + SENTIMENT") { refreshIntelligence() })
+        root.addView(makeButton("EMERGENCY STOP • DISABLE AUTO MODE") { activateEmergencyStop() })
 
         root.addView(
             makeButton("CLOSE ALL PAPER POSITIONS") {
@@ -861,6 +877,7 @@ class MainActivity : Activity() {
                     val signal = getSignal(m)
                     val score = getStrength(m)
                     val floor = assessAgentFloor(m, signal)
+                    val extra = V13Indicators.calculate(newCandles[m.symbol] ?: emptyList())
                     agentFloorView.text = "${m.symbol} | ${if (floor.approved) "APPROVED" else if (signal == "BUY") "RISK VETO" else "WAIT"}\n${floor.report}"
 
                     val previous = lastSignals[m.symbol]
@@ -885,8 +902,10 @@ class MainActivity : Activity() {
                         "EMA50: ${format(m.ema50)}\n" +
                         "Trend: ${if (m.ema20 > m.ema50) "BULLISH" else "BEARISH"}\n" +
                         "AI Indicator Signal: $signal\n" +
-                        "Indicator Score: $score/3\n" +
-                        "Indicator Agreement: ${score * 100 / 3}%\n" +
+                        "Indicator Score: $score/6\n" +
+                        "Indicator Agreement: ${score * 100 / 6}%\n" +
+                        "VWAP: ${format(extra.vwap)} | Bollinger: ${format(extra.bbLower)} - ${format(extra.bbUpper)}\n" +
+                        "ATR: ${format(extra.atr)} | ADX proxy: ${format(extra.adxProxy)} | Supertrend: ${if (extra.supertrendBullish) "BULL" else "BEAR"}\n" +
                         "5-candle Quote Volume: ${format(m.quoteVolume5m)} USDT proxy\n" +
                         "Latest/20-bar Volume: ${format(m.volumeRatio)}x\n" +
                         "10-Agent: ${if (floor.approved) "APPROVED" else if (signal == "BUY") "VETO" else "WAIT"}\n" +
@@ -905,11 +924,13 @@ class MainActivity : Activity() {
                 val holdCount = results.size - buyCount - sellCount
                 val bullishCount = results.count { it.ema20 > it.ema50 }
                 val avgRsi = results.map { it.rsi }.average()
+                val aboveVwap = results.count { m -> m.price > V13Indicators.calculate(newCandles[m.symbol] ?: emptyList()).vwap }
                 marketOverviewView.text =
                     "Pairs loaded: ${results.size}/${coins.size} | Unavailable: ${errors.size}\n" +
                     "BUY: $buyCount   SELL: $sellCount   HOLD: $holdCount\n" +
                     "Bullish EMA trend: $bullishCount/${results.size} | Bearish: ${results.size - bullishCount}\n" +
-                    "Average RSI: ${format(avgRsi)} | Timeframe: $interval\n" +
+                    "Average RSI: ${format(avgRsi)} | Above VWAP: $aboveVwap\n" +
+                    "Timeframe: $interval | Last refresh: ${formatTime()}\n" +
                     "Last refresh: ${formatTime()}"
 
                 watchlistView.text = results
@@ -1104,6 +1125,8 @@ class MainActivity : Activity() {
                     "P/L: ${format(pnl)} USDT"
                 }
             }
+
+        securityView.text = "Mode: PAPER ONLY • Live orders disabled\nEmergency stop: " + (if (emergencyStop) "ACTIVE" else "ready") + "\nStored exchange API keys: NONE\nPaper data: local SharedPreferences"
 
         historyView.text =
             if (history.isEmpty()) {
