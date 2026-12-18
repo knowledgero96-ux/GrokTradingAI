@@ -9,6 +9,7 @@ name: Build Android APK
       - v14-1-emergency-stop-reset
       - v15-0-full-upgrade
       - v15-1-binance-dashboard
+      - v15-2-pro-dashboard
   pull_request:
     branches:
       - main
