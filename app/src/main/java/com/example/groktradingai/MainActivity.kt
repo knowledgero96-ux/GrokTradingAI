@@ -792,6 +792,13 @@ class MainActivity : Activity() {
         if (m.ema20 > m.ema50) score++
         if (m.macd > m.signal) score++
         if (m.rsi in 30.0..65.0) score++
+        val data = marketCache[m.symbol]
+        if (data != null) {
+            val v13 = V13Indicators.calculate(data)
+            if (m.price > v13.vwap) score++
+            if (v13.supertrendBullish) score++
+            if (v13.adxProxy >= 20.0) score++
+        }
         return score
     }
 
@@ -947,6 +954,86 @@ class MainActivity : Activity() {
                 updateDashboard()
                 persistState()
             }
+        }
+    }
+
+    private fun activateEmergencyStop() {
+        emergencyStop = true
+        autoTradeEnabled = false
+        autoScanEnabled = false
+        if (::autoTrade.isInitialized) autoTrade.isChecked = false
+        if (::autoScan.isInitialized) autoScan.isChecked = false
+        lastAutoAction = "Emergency stop activated"
+        alertsView.text = "[" + formatTime() + "] EMERGENCY STOP activated by user."
+        updateDashboard()
+        persistState()
+    }
+
+    private fun runMultiTimeframe() {
+        val symbol = selectedCoin
+        multiTimeframeView.text = "Fetching 5m / 15m / 1h for " + symbol + "..."
+        thread {
+            val lines = mutableListOf<String>()
+            for (tf in listOf("5m", "15m", "1h")) {
+                try {
+                    val candles = fetchCandles(symbol, tf)
+                    if (candles.size >= 60) {
+                        val m = calculateMarket(symbol, candles)
+                        lines += tf + ": EMA " + (if (m.ema20 > m.ema50) "BULL" else "BEAR") + " | RSI " + format(m.rsi) + " | MACD " + (if (m.macd > m.signal) "BULL" else "BEAR")
+                    } else lines += tf + ": insufficient candles"
+                } catch (e: Exception) { lines += tf + ": unavailable (" + e.message + ")" }
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val bullish = lines.count { it.contains("EMA BULL") }
+                    multiTimeframeView.text = lines.joinToString("\n") + "\nConsensus: " + (if (bullish >= 2) "2+ timeframes bullish" else "mixed / wait")
+                }
+            }
+        }
+    }
+
+    private fun refreshIntelligence() {
+        val symbol = selectedCoin
+        intelligenceView.text = "Loading order book and sentiment feeds..."
+        thread {
+            val lines = mutableListOf<String>()
+            try {
+                val c = URL("https://data-api.binance.vision/api/v3/depth?symbol=" + symbol + "&limit=5").openConnection() as HttpURLConnection
+                c.connectTimeout = 7000
+                c.readTimeout = 7000
+                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                c.disconnect()
+                val bids = j.getJSONArray("bids")
+                val asks = j.getJSONArray("asks")
+                var bidQty = 0.0
+                var askQty = 0.0
+                for (i in 0 until bids.length()) bidQty += bids.getJSONArray(i).getString(1).toDouble()
+                for (i in 0 until asks.length()) askQty += asks.getJSONArray(i).getString(1).toDouble()
+                val bid = bids.getJSONArray(0).getString(0).toDouble()
+                val ask = asks.getJSONArray(0).getString(0).toDouble()
+                val mid = (bid + ask) / 2.0
+                val spread = if (mid > 0.0) (ask - bid) / mid * 100.0 else 0.0
+                lines += "ORDER BOOK " + symbol + " | Bid qty " + format(bidQty) + " | Ask qty " + format(askQty) + " | Imbalance " + format(if (bidQty + askQty > 0.0) (bidQty - askQty) / (bidQty + askQty) * 100.0 else 0.0) + "% | Spread " + format(spread) + "%"
+            } catch (e: Exception) { lines += "ORDER BOOK unavailable: " + e.message }
+            try {
+                val c = URL("https://api.alternative.me/fng/?limit=1").openConnection() as HttpURLConnection
+                c.connectTimeout = 7000
+                c.readTimeout = 7000
+                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                c.disconnect()
+                val item = j.getJSONArray("data").getJSONObject(0)
+                lines += "FEAR & GREED " + item.optString("value") + " (" + item.optString("value_classification") + ")"
+            } catch (_: Exception) { lines += "FEAR & GREED feed unavailable" }
+            try {
+                val c = URL("https://api.coingecko.com/api/v3/global").openConnection() as HttpURLConnection
+                c.connectTimeout = 7000
+                c.readTimeout = 7000
+                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                c.disconnect()
+                val btc = j.getJSONObject("data").getJSONObject("market_cap_percentage").optDouble("btc", Double.NaN)
+                lines += "BTC DOMINANCE " + (if (btc.isFinite()) format(btc) + "%" else "unavailable")
+            } catch (_: Exception) { lines += "BTC dominance feed unavailable" }
+            runOnUiThread { if (!isFinishing && !isDestroyed) intelligenceView.text = lines.joinToString("\n") }
         }
     }
 
