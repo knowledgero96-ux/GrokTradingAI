@@ -37,7 +37,13 @@ class MainActivity : Activity() {
         "TONUSDT", "ICPUSDT", "RENDERUSDT", "FETUSDT", "GRTUSDT",
         "ALGOUSDT", "VETUSDT", "SANDUSDT", "MANAUSDT", "EOSUSDT",
         "CRVUSDT", "MKRUSDT", "SNXUSDT", "COMPUSDT", "LDOUSDT",
-        "RUNEUSDT", "IMXUSDT", "JUPUSDT", "WLDUSDT", "PYTHUSDT"
+        "RUNEUSDT", "IMXUSDT", "JUPUSDT", "WLDUSDT", "PYTHUSDT",
+        "AXSUSDT", "GALAUSDT", "GMTUSDT", "APEUSDT", "MASKUSDT",
+        "DYDXUSDT", "ENSUSDT", "1INCHUSDT", "ZILUSDT", "QTUMUSDT",
+        "KAVAUSDT", "EGLDUSDT", "IOTAUSDT", "XTZUSDT", "ZECUSDT",
+        "DASHUSDT", "CHZUSDT", "ENJUSDT", "ANKRUSDT", "BATUSDT",
+        "COTIUSDT", "STORJUSDT", "BANDUSDT", "LPTUSDT", "API3USDT",
+        "ROSEUSDT", "CELOUSDT", "MINAUSDT", "FLOWUSDT", "KSMUSDT"
     )
 
     private val intervals = listOf("5m", "15m", "1h")
@@ -150,7 +156,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V12.2 • 50-coin Binance Spot dashboard with ranked indicator watchlist. Paper only; live orders disabled."
+        output.text = "V13.0 • 100-coin trading intelligence terminal. Paper only; live orders disabled."
     }
 
     private fun dp(value: Int): Int =
@@ -267,7 +273,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 12.2 | 50-COIN SMART MARKET DASHBOARD",
+                "VERSION 13.0 | 100-COIN INSTITUTIONAL INTELLIGENCE",
                 12f,
                 green
             ).apply {
@@ -305,7 +311,7 @@ class MainActivity : Activity() {
             }
         )
 
-        marketOverviewView = makeText("No market scan yet. Tap SCAN ALL 50 COINS.", 13f, muted)
+        marketOverviewView = makeText("No market scan yet. Tap SCAN ALL 100 COINS.", 13f, muted)
         addPanel(root, "MARKET BREADTH • LIVE SCAN SUMMARY", marketOverviewView)
         watchlistView = makeText("Top signals will appear after the first scan.", 13f)
         addPanel(root, "TOP OPPORTUNITIES • INDICATOR RANKING", watchlistView)
@@ -790,7 +796,7 @@ class MainActivity : Activity() {
 
         scanning = true
         statusView.text = "● CONNECTING TO MARKET..."
-        output.text = "Scanning all 50 USDT Spot pairs on Binance selected timeframe...\nPlease wait."
+        output.text = "Scanning all 100 USDT Spot pairs on Binance selected timeframe...\nPlease wait."
 
         val interval = selectedInterval
 
