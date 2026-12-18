@@ -479,7 +479,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, checked ->
                 if (checked && emergencyStop) {
                     isChecked = false
-                    Toast.makeText(this@MainActivity, "Emergency stop is active. Restart the app to clear it.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Emergency stop is active. Use CLEAR EMERGENCY STOP first.", Toast.LENGTH_LONG).show()
                     return@setOnCheckedChangeListener
                 }
                 autoTradeEnabled = checked
@@ -525,6 +525,7 @@ class MainActivity : Activity() {
         root.addView(makeButton("MULTI-TIMEFRAME ANALYSIS") { runMultiTimeframe() })
         root.addView(makeButton("REFRESH ORDER BOOK + SENTIMENT") { refreshIntelligence() })
         root.addView(makeButton("EMERGENCY STOP • DISABLE AUTO MODE") { activateEmergencyStop() })
+        root.addView(makeButton("CLEAR EMERGENCY STOP • MANUAL RESUME") { confirmClearEmergencyStop() })
 
         root.addView(
             makeButton("CLOSE ALL PAPER POSITIONS") {
@@ -1017,6 +1018,42 @@ class MainActivity : Activity() {
                 persistState()
             }
         }
+    }
+
+    private fun confirmClearEmergencyStop() {
+        if (!emergencyStop) {
+            Toast.makeText(this, "Emergency stop is already clear.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Clear Emergency Stop?")
+            .setMessage("This only unlocks the app. Auto Scan and Auto Paper Trading will remain OFF. You must enable them manually.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("CLEAR STOP") { _, _ -> clearEmergencyStop() }
+            .show()
+    }
+
+    private fun clearEmergencyStop() {
+        emergencyStop = false
+        autoTradeEnabled = false
+        autoScanEnabled = false
+        handler.removeCallbacks(autoRunnable)
+        if (::autoTrade.isInitialized) autoTrade.isChecked = false
+        if (::autoScan.isInitialized) autoScan.isChecked = false
+        lastAutoAction = "Emergency stop cleared manually • auto modes remain OFF"
+        if (::alertsView.isInitialized) {
+            alertsView.text = "[" + formatTime() + "] Emergency stop cleared manually. Auto modes remain OFF."
+        }
+        if (::statusView.isInitialized) {
+            statusView.text = "● PAPER MODE READY • AUTO OFF"
+            statusView.setTextColor(green)
+        }
+        if (::output.isInitialized) {
+            output.text = "EMERGENCY STOP CLEARED\nAuto Scan OFF • Auto Paper Trading OFF\nNo automatic trades will start until you enable a mode manually."
+        }
+        if (::autoTradeStatusView.isInitialized) updateDashboard()
+        persistState()
+        Toast.makeText(this, "Emergency stop cleared • Auto modes remain OFF", Toast.LENGTH_LONG).show()
     }
 
     private fun activateEmergencyStop() {
