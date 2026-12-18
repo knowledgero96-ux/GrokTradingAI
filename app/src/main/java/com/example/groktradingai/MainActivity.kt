@@ -168,7 +168,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V13.0 • 100-coin trading intelligence terminal. Paper only; live orders disabled."
+        output.text = "V15.0 • Advanced paper trading terminal. Live orders are not implemented or enabled."
     }
 
     private fun dp(value: Int): Int =
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
         homeHeader.addView(makeText("GROK", 24f, Color.WHITE).apply {
             setTypeface(null, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        homeHeader.addView(makeText("TRADING AI  •  V14.0", 11f, green).apply {
+        homeHeader.addView(makeText("TRADING AI  •  V15.0", 11f, green).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
         root.addView(homeHeader)
@@ -336,7 +336,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 13.0 | 100-COIN INSTITUTIONAL INTELLIGENCE",
+                "VERSION 15.0 | PROFESSIONAL PAPER TRADING TERMINAL",
                 12f,
                 green
             ).apply {
@@ -523,6 +523,7 @@ class MainActivity : Activity() {
             }
         )
         root.addView(makeButton("MULTI-TIMEFRAME ANALYSIS") { runMultiTimeframe() })
+        root.addView(makeButton("EXPORT TRADE HISTORY CSV") { exportTradeHistoryCsv() })
         root.addView(makeButton("REFRESH ORDER BOOK + SENTIMENT") { refreshIntelligence() })
         root.addView(makeButton("EMERGENCY STOP • DISABLE AUTO MODE") { activateEmergencyStop() })
         root.addView(makeButton("CLEAR EMERGENCY STOP • MANUAL RESUME") { confirmClearEmergencyStop() })
@@ -657,6 +658,7 @@ class MainActivity : Activity() {
         stopLoss = sl / 100.0
         takeProfit = tp / 100.0
         dailyLossLimit = daily
+        persistState()
 
         Toast.makeText(
             this,
@@ -1009,7 +1011,7 @@ class MainActivity : Activity() {
                     .joinToString("\n") { m ->
                         val signal = getSignal(m)
                         val score = getStrength(m)
-                        "${m.symbol}  •  $signal  •  score $score/3  •  RSI ${format(m.rsi)}  •  ${if (m.ema20 > m.ema50) "BULL" else "BEAR"}"
+                        "${m.symbol}  •  $signal  •  confidence ${score * 100 / 6}%  •  RSI ${format(m.rsi)}  •  ${if (m.ema20 > m.ema50) "BULL" else "BEAR"}"
                     }
 
                 output.text = report.toString()
@@ -1018,6 +1020,26 @@ class MainActivity : Activity() {
                 persistState()
             }
         }
+    }
+
+    private fun exportTradeHistoryCsv() {
+        if (history.isEmpty()) {
+            Toast.makeText(this, "No trade history to export yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+        val content = buildString {
+            append("timestamp,record\\n")
+            history.asReversed().forEach { row ->
+                append(csv(formatTime())).append(",").append(csv(row)).append("\\n")
+            }
+        }
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "Grok Trading AI V15.0 Paper Trade History")
+            putExtra(android.content.Intent.EXTRA_TEXT, content)
+        }
+        startActivity(android.content.Intent.createChooser(send, "Export paper trade history"))
     }
 
     private fun confirmClearEmergencyStop() {
@@ -1163,9 +1185,9 @@ class MainActivity : Activity() {
             existing.peakPrice = max(existing.peakPrice, m.price)
             val change = (m.price - existing.entry) / existing.entry
             when {
-                change <= -0.15 -> closePosition(m.symbol, m.price)
+                change <= -stopLoss -> closePosition(m.symbol, m.price)
                 existing.halfTaken && m.price <= existing.peakPrice * 0.85 -> closePosition(m.symbol, m.price)
-                !existing.halfTaken && change >= 0.80 -> closeHalfPosition(m.symbol, m.price)
+                !existing.halfTaken && change >= takeProfit -> closeHalfPosition(m.symbol, m.price)
                 signal == "SELL" -> closePosition(m.symbol, m.price)
                 else -> lastAutoAction = "HOLDING ${m.symbol} • P/L ${format(change * 100)}% • Peak ${format(existing.peakPrice)}"
             }
@@ -1237,7 +1259,7 @@ class MainActivity : Activity() {
         position.cost -= allocatedCost
         position.halfTaken = true
         addHistory("PARTIAL SELL $symbol @ ${format(price)} | 50% original quantity | P/L ${format(pnl)} USDT")
-        lastAutoAction = "80% target reached: sold half of $symbol; trailing remaining half 15% below peak"
+        lastAutoAction = "Take-profit target reached: sold half of $symbol; trailing remaining half 15% below peak"
         speak("$symbol target reached. Half position sold.")
     }
 
@@ -1482,6 +1504,8 @@ class MainActivity : Activity() {
                     .put("entry", p.entry)
                     .put("quantity", p.quantity)
                     .put("cost", p.cost)
+                    .put("peakPrice", p.peakPrice)
+                    .put("halfTaken", p.halfTaken)
             )
         }
 
@@ -1497,6 +1521,11 @@ class MainActivity : Activity() {
             .putString("dailyKey", dailyKey)
             .putInt("wins", wins)
             .putInt("losses", losses)
+            .putFloat("stopLoss", stopLoss.toFloat())
+            .putFloat("takeProfit", takeProfit.toFloat())
+            .putFloat("dailyLossLimit", dailyLossLimit.toFloat())
+            .putBoolean("emergencyStop", emergencyStop)
+            .putString("lastAutoAction", lastAutoAction)
             .apply()
     }
 
@@ -1515,6 +1544,11 @@ class MainActivity : Activity() {
 
         wins = preferences.getInt("wins", 0)
         losses = preferences.getInt("losses", 0)
+        stopLoss = preferences.getFloat("stopLoss", 0.02f).toDouble()
+        takeProfit = preferences.getFloat("takeProfit", 0.04f).toDouble()
+        dailyLossLimit = preferences.getFloat("dailyLossLimit", 5f).toDouble()
+        emergencyStop = preferences.getBoolean("emergencyStop", false)
+        lastAutoAction = preferences.getString("lastAutoAction", "Waiting for first market scan") ?: "Waiting for first market scan"
 
         try {
             val positionArray = JSONArray(
@@ -1528,7 +1562,9 @@ class MainActivity : Activity() {
                 positions[symbol] = Position(
                     item.getDouble("entry"),
                     item.getDouble("quantity"),
-                    item.getDouble("cost")
+                    item.getDouble("cost"),
+                    item.optDouble("peakPrice", item.getDouble("entry")),
+                    item.optBoolean("halfTaken", false)
                 )
             }
 
