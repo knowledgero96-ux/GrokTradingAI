@@ -5,6 +5,7 @@ name: Build Android APK
   push:
     branches:
       - main
+      - v12-10-agent-risk-veto
   pull_request:
     branches:
       - main
