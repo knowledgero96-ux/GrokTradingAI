@@ -1253,6 +1253,10 @@ class MainActivity : Activity() {
         var completedTrades = 0
         var winningTrades = 0
         var losingTrades = 0
+        var grossWins = 0.0
+        var grossLosses = 0.0
+        var equityPeak = 100.0
+        var maxDrawdown = 0.0
 
         for (i in 51 until closes.size) {
             val buyCross =
@@ -1278,11 +1282,14 @@ class MainActivity : Activity() {
                 virtualCash += proceeds
 
                 completedTrades++
-                if (pnl >= 0) winningTrades++ else losingTrades++
+                if (pnl >= 0) { winningTrades++; grossWins += pnl } else { losingTrades++; grossLosses += -pnl }
 
                 quantity = 0.0
                 entryCost = 0.0
             }
+            val markedEquity = virtualCash + quantity * price
+            equityPeak = max(equityPeak, markedEquity)
+            if (equityPeak > 0.0) maxDrawdown = max(maxDrawdown, (equityPeak - markedEquity) / equityPeak * 100.0)
         }
 
         if (quantity > 0.0) {
@@ -1291,10 +1298,11 @@ class MainActivity : Activity() {
             virtualCash += proceeds
 
             completedTrades++
-            if (pnl >= 0) winningTrades++ else losingTrades++
+            if (pnl >= 0) { winningTrades++; grossWins += pnl } else { losingTrades++; grossLosses += -pnl }
         }
 
         val profit = virtualCash - 100.0
+        val profitFactor = if (grossLosses > 0.0) grossWins / grossLosses else if (grossWins > 0.0) Double.POSITIVE_INFINITY else 0.0
 
         output.text =
             "BACKTEST RESULT | $selectedCoin\n\n" +
@@ -1307,7 +1315,9 @@ class MainActivity : Activity() {
             "Completed trades: $completedTrades\n" +
             "Winning trades: $winningTrades\n" +
             "Losing trades: $losingTrades\n" +
-            "Win rate: ${if (completedTrades == 0) 0 else winningTrades * 100 / completedTrades}%\n\n" +
+            "Win rate: ${if (completedTrades == 0) 0 else winningTrades * 100 / completedTrades}%\n" +
+            "Profit factor: ${if (profitFactor.isInfinite()) "N/A (no losses)" else format(profitFactor)}\n" +
+            "Maximum drawdown: ${format(maxDrawdown)}%\n\n" +
             "Historical simulation only. Not a prediction."
 
         Toast.makeText(
