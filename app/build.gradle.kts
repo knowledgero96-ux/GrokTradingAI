@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.groktradingai"
         minSdk = 23
         targetSdk = 35
-        versionCode = 19
-        versionName = "15.1"
+        versionCode = 20
+        versionName = "15.2"
     }
 
     compileOptions {
