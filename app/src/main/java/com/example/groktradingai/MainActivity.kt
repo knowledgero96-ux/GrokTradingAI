@@ -26,14 +26,18 @@ import kotlin.math.min
 
 class MainActivity : Activity() {
 
-    // 30 liquid USDT spot pairs for market scanning (public market data only).
+    // 50 commonly traded Binance USDT Spot pairs; unavailable symbols are reported per scan.
     private val coins = listOf(
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
         "DOGEUSDT", "ADAUSDT", "TRXUSDT", "LINKUSDT", "AVAXUSDT",
         "LTCUSDT", "BCHUSDT", "DOTUSDT", "UNIUSDT", "ATOMUSDT",
         "ETCUSDT", "NEARUSDT", "APTUSDT", "ARBUSDT", "OPUSDT",
         "SUIUSDT", "INJUSDT", "FILUSDT", "AAVEUSDT", "PEPEUSDT",
-        "SHIBUSDT", "XLMUSDT", "HBARUSDT", "SEIUSDT", "TIAUSDT"
+        "SHIBUSDT", "XLMUSDT", "HBARUSDT", "SEIUSDT", "TIAUSDT",
+        "TONUSDT", "ICPUSDT", "RENDERUSDT", "FETUSDT", "GRTUSDT",
+        "ALGOUSDT", "VETUSDT", "SANDUSDT", "MANAUSDT", "EOSUSDT",
+        "CRVUSDT", "MKRUSDT", "SNXUSDT", "COMPUSDT", "LDOUSDT",
+        "RUNEUSDT", "IMXUSDT", "JUPUSDT", "WLDUSDT", "PYTHUSDT"
     )
 
     private val intervals = listOf("5m", "15m", "1h")
@@ -52,6 +56,8 @@ class MainActivity : Activity() {
     private lateinit var positionsView: TextView
     private lateinit var historyView: TextView
     private lateinit var agentFloorView: TextView
+    private lateinit var marketOverviewView: TextView
+    private lateinit var watchlistView: TextView
     private lateinit var autoTradeStatusView: TextView
     private lateinit var output: TextView
     private lateinit var statusView: TextView
@@ -144,7 +150,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V12.1 • Binance 5m volume-confirmed 10-agent paper floor. Live orders are disabled."
+        output.text = "V12.2 • 50-coin Binance Spot dashboard with ranked indicator watchlist. Paper only; live orders disabled."
     }
 
     private fun dp(value: Int): Int =
@@ -261,7 +267,7 @@ class MainActivity : Activity() {
 
         root.addView(
             makeText(
-                "VERSION 12.1 | BINANCE 5M 10-AGENT PAPER FLOOR",
+                "VERSION 12.2 | 50-COIN SMART MARKET DASHBOARD",
                 12f,
                 green
             ).apply {
@@ -298,6 +304,11 @@ class MainActivity : Activity() {
                 textSize = 14f
             }
         )
+
+        marketOverviewView = makeText("No market scan yet. Tap SCAN ALL 50 COINS.", 13f, muted)
+        addPanel(root, "MARKET BREADTH • LIVE SCAN SUMMARY", marketOverviewView)
+        watchlistView = makeText("Top signals will appear after the first scan.", 13f)
+        addPanel(root, "TOP OPPORTUNITIES • INDICATOR RANKING", watchlistView)
 
         addPanel(
             root,
@@ -419,7 +430,7 @@ class MainActivity : Activity() {
         root.addView(voiceAlerts)
 
         root.addView(
-            makeButton("SCAN ALL 30 COINS") {
+            makeButton("SCAN ALL 50 COINS") {
                 scanMarkets()
             }
         )
@@ -779,7 +790,7 @@ class MainActivity : Activity() {
 
         scanning = true
         statusView.text = "● CONNECTING TO MARKET..."
-        output.text = "Scanning all 30 USDT Spot pairs on Binance 5m data...\nPlease wait."
+        output.text = "Scanning all 50 USDT Spot pairs on Binance selected timeframe...\nPlease wait."
 
         val interval = selectedInterval
 
@@ -882,6 +893,27 @@ class MainActivity : Activity() {
                     report.append("\nUnavailable:\n")
                     report.append(errors.joinToString("\n"))
                 }
+
+                val buyCount = results.count { getSignal(it) == "BUY" }
+                val sellCount = results.count { getSignal(it) == "SELL" }
+                val holdCount = results.size - buyCount - sellCount
+                val bullishCount = results.count { it.ema20 > it.ema50 }
+                val avgRsi = results.map { it.rsi }.average()
+                marketOverviewView.text =
+                    "Pairs loaded: ${results.size}/${coins.size} | Unavailable: ${errors.size}\n" +
+                    "BUY: $buyCount   SELL: $sellCount   HOLD: $holdCount\n" +
+                    "Bullish EMA trend: $bullishCount/${results.size} | Bearish: ${results.size - bullishCount}\n" +
+                    "Average RSI: ${format(avgRsi)} | Timeframe: $interval\n" +
+                    "Last refresh: ${formatTime()}"
+
+                watchlistView.text = results
+                    .sortedWith(compareByDescending<Market> { getStrength(it) }.thenBy { kotlin.math.abs(it.rsi - 50.0) })
+                    .take(8)
+                    .joinToString("\n") { m ->
+                        val signal = getSignal(m)
+                        val score = getStrength(m)
+                        "${m.symbol}  •  $signal  •  score $score/3  •  RSI ${format(m.rsi)}  •  ${if (m.ema20 > m.ema50) "BULL" else "BEAR"}"
+                    }
 
                 output.text = report.toString()
                 showSelectedChart()
