@@ -6,6 +6,7 @@ name: Build Android APK
     branches:
       - main
       - v12-10-agent-risk-veto
+      - v14-1-emergency-stop-reset
   pull_request:
     branches:
       - main
