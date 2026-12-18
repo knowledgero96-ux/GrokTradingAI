@@ -8,6 +8,7 @@ name: Build Android APK
       - v12-10-agent-risk-veto
       - v14-1-emergency-stop-reset
       - v15-0-full-upgrade
+      - v15-1-binance-dashboard
   pull_request:
     branches:
       - main
