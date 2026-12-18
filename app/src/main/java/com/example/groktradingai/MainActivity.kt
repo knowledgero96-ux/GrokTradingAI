@@ -82,6 +82,7 @@ class MainActivity : Activity() {
     private lateinit var output: TextView
     private lateinit var statusView: TextView
     private lateinit var chartView: CandleChartView
+    private lateinit var testnetStatusView: TextView
 
     private lateinit var coinSpinner: Spinner
     private lateinit var intervalSpinner: Spinner
@@ -171,7 +172,7 @@ class MainActivity : Activity() {
         updateDashboard()
 
         statusView.text = "● READY | PAPER TRADING"
-        output.text = "V15.2 • Pro trading dashboard. Live orders are not implemented or enabled."
+        output.text = "V16.0 • Binance Spot Testnet connectivity probe. Trading remains PAPER ONLY; exchange orders are disabled."
     }
 
     private fun dp(value: Int): Int =
@@ -337,6 +338,16 @@ class MainActivity : Activity() {
             }
         })
         root.addView(header)
+
+        addPanel(root, "BINANCE SPOT TESTNET • V16.0", LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            testnetStatusView = makeText("TESTNET: NOT CHECKED", 12f, muted)
+            addView(testnetStatusView)
+            addView(makeText("Connectivity check only. No API keys, orders, or real funds are used.", 10f, muted))
+            val probe = makeButton("CHECK TESTNET CONNECTION") { checkSpotTestnet() }
+            probe.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(37, 91, 145))
+            addView(probe)
+        })
 
         homeModeView = makeText("● PAPER ACCOUNT  •  LIVE ORDERS DISABLED", 10f, green).apply {
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -965,6 +976,54 @@ class MainActivity : Activity() {
             positionsAtLimit = positions.size >= maxPositions,
             balanceSufficient = balance >= tradeAmount * (1.0 + fee)
         )
+    }
+
+    // Safe V16.0 readiness probe: public Spot Testnet endpoints only.
+    // This deliberately does not accept/store API keys or submit orders.
+    private fun checkSpotTestnet() {
+        testnetStatusView.text = "TESTNET: CHECKING..."
+        testnetStatusView.setTextColor(blue)
+        thread {
+            var resultText = "TESTNET: CONNECTION FAILED"
+            var success = false
+            try {
+                val ping = URL("https://testnet.binance.vision/api/v3/ping")
+                    .openConnection() as HttpURLConnection
+                ping.requestMethod = "GET"
+                ping.connectTimeout = 7000
+                ping.readTimeout = 7000
+                val pingCode = ping.responseCode
+                ping.disconnect()
+                if (pingCode !in 200..299) throw Exception("Ping HTTP $pingCode")
+
+                val time = URL("https://testnet.binance.vision/api/v3/time")
+                    .openConnection() as HttpURLConnection
+                time.requestMethod = "GET"
+                time.connectTimeout = 7000
+                time.readTimeout = 7000
+                val timeCode = time.responseCode
+                val timeBody = if (timeCode in 200..299) {
+                    time.inputStream.bufferedReader().use { it.readText() }
+                } else ""
+                time.disconnect()
+                if (timeCode !in 200..299) throw Exception("Time HTTP $timeCode")
+                val serverTime = JSONObject(timeBody).optLong("serverTime", 0L)
+                if (serverTime <= 0L) throw Exception("Invalid server time")
+                success = true
+                resultText = "TESTNET: ONLINE • PUBLIC API OK\nServer time: " +
+                    SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(serverTime))
+            } catch (e: Exception) {
+                resultText = "TESTNET: UNAVAILABLE\n" + (e.message ?: "Network error")
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    testnetStatusView.text = resultText
+                    testnetStatusView.setTextColor(if (success) green else red)
+                    output.text = resultText +
+                        "\n\nSafety: This is a public connectivity test only. No API credentials or orders are used. Paper trading remains unchanged."
+                }
+            }
+        }
     }
 
     private fun scanMarkets() {
